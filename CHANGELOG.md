@@ -1,5 +1,11 @@
 # Unreleased
 
+* Move the AMI from Ubuntu 22.04 to Ubuntu 24.04 and from PHP 8.1 (out of upstream security support) to PHP 8.3. Packer now builds from the latest Canonical 24.04 image (`source_ami_filter`) instead of a 2023 22.04 AMI pinned by ID, with gp3 build volumes.
+  * Plugins and themes that don't support PHP 8.3 may break; check them before updating the stack.
+* WordPress 7.0.2 -> 7.2 for new deployments. On an existing stack the WordPress files live on EFS and WordPress updates core itself (Dashboard > Updates), so the new AMI changes only the OS and PHP.
+* Upgrade oe-patterns-cdk-common 4.5.2 -> 4.7.0: Aurora MySQL `8.0.mysql_aurora.3.04.2` -> `8.0.mysql_aurora.3.10.6` (LTS). Aurora MySQL 3.04 is past end of standard support. The stack update upgrades the cluster in place; the database is offline for a few minutes, so run it in a maintenance window.
+* devenv 2.8.4 -> 2.8.7
+* Bump versioned AMI parameter to `AsgAmiIdv320`
 * Flatten Marketplace pricing to $0.02/hr across all instance dimensions
 
 # 3.1.0

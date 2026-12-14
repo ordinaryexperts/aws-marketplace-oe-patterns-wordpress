@@ -26,7 +26,7 @@ include_standalone_ami: false
 
 # AMI / OS metadata
 operating_system: "UBUNTU"
-operating_system_version: "22.04"
+operating_system_version: "24.04"
 username: "ubuntu"
 recommended_instance_type: "m5.large"
 
@@ -45,13 +45,13 @@ delivery_option:
   long_description: |
     WordPress on AWS by FOSSonCloud deploys a production-ready WordPress site using AWS best practices.
 
-    WordPress 7.0.2 is baked into the custom AMI. On first boot, the codebase is copied to EFS and Apache serves from /var/www/wordpress (a symlink into EFS). The WordPress install wizard runs once; database credentials are pre-configured. Customer code changes happen via the WordPress admin UI, via SSM Session Manager onto an instance, or — with EnableSftp=true — via the chrooted `wordpress` user over the optional NLB-fronted SFTP endpoint.
+    WordPress 7.2 is baked into the custom AMI. On first boot, the codebase is copied to EFS and Apache serves from /var/www/wordpress (a symlink into EFS). The WordPress install wizard runs once; database credentials are pre-configured. Customer code changes happen via the WordPress admin UI, via SSM Session Manager onto an instance, or — with EnableSftp=true — via the chrooted `wordpress` user over the optional NLB-fronted SFTP endpoint.
 
     WHAT'S DEPLOYED
 
     - VPC with public and private subnets (or bring your own VPC)
     - Application Load Balancer with ACM certificate for HTTPS
-    - Auto Scaling Group running Apache 2.4 + PHP 8.1 + WordPress 7.0.2 (Ubuntu 22.04)
+    - Auto Scaling Group running Apache 2.4 + PHP 8.3 + WordPress 7.2 (Ubuntu 24.04)
     - Aurora MySQL 8.0 cluster (multi-AZ)
     - EFS for shared wp-content (uploads, themes, plugins) — mounted across all instances
     - SES domain identity + msmtp on the instance for outbound email (password reset, notifications)
@@ -73,7 +73,7 @@ product_info:
   short_description: >-
     WordPress on AWS by FOSSonCloud is a custom AMI + open-source AWS CloudFormation
     template that provisions a production-ready, AWS infrastructure solution for
-    deploying WordPress 7.0.2.
+    deploying WordPress 7.2.
   long_description: |
     WordPress on AWS by FOSSonCloud is an open-source AWS CloudFormation template that
     offers an easy-to-install AWS infrastructure solution for quickly deploying
@@ -92,7 +92,7 @@ product_info:
     We support multiple availability zones using an RDS Aurora MySQL cluster and
     EC2 Auto Scaling Groups.
   highlights:
-    - "Production-ready WordPress 7.0.2 site on Apache + PHP 8.1"
+    - "Production-ready WordPress 7.2 site on Apache + PHP 8.3"
     - "Integrated with AWS Certificate Manager for HTTPS support"
     - "Logs in CloudWatch Logs, remote access via Session Manager, optional SFTP via NLB"
   categories:

@@ -46,7 +46,7 @@ a2dismod mpm_event && a2enmod mpm_prefork
 apt-get install -y libapache2-mod-php php-curl php-intl php-mysql php-xml php-zip php-mbstring
 apt-get install -y php-imagick php-memcache php-uploadprogress
 
-cat <<EOF > /etc/php/8.1/apache2/conf.d/opcache-recommended.ini
+cat <<EOF > /etc/php/8.3/apache2/conf.d/opcache-recommended.ini
 opcache.memory_consumption=128
 opcache.interned_strings_buffer=8
 opcache.max_accelerated_files=4000
@@ -54,7 +54,7 @@ opcache.revalidate_freq=2
 opcache.fast_shutdown=1
 EOF
 
-cat <<EOF > /etc/php/8.1/apache2/conf.d/error-logging.ini
+cat <<EOF > /etc/php/8.3/apache2/conf.d/error-logging.ini
 error_reporting = E_ERROR | E_WARNING | E_PARSE | E_CORE_ERROR | E_CORE_WARNING | E_COMPILE_ERROR | E_COMPILE_WARNING | E_RECOVERABLE_ERROR
 display_errors = Off
 display_startup_errors = Off
@@ -70,7 +70,7 @@ EOF
 a2enmod rewrite
 a2enmod ssl
 
-WORDPRESS_VERSION=7.0.2
+WORDPRESS_VERSION=7.2
 
 # download WordPress
 curl https://wordpress.org/wordpress-$WORDPRESS_VERSION.zip -o /root/wordpress-$WORDPRESS_VERSION.zip

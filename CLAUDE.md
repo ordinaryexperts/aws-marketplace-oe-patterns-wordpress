@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 AWS Marketplace pattern that deploys a production-ready WordPress site via CloudFormation/CDK. The product consists of:
 
-1. **Custom AMI** built with Packer (Ubuntu 22.04 with Apache + PHP 8.1 + WordPress pre-installed at `/root/wordpress`)
+1. **Custom AMI** built with Packer (Ubuntu 24.04 with Apache + PHP 8.3 + WordPress pre-installed at `/root/wordpress`)
 2. **CDK Infrastructure** (Python) that synthesizes to CloudFormation
 3. **Marketplace listing** — `marketplace_config.yaml` (consumed by `scripts/marketplace.py` in the devenv image; see Upgrade Workflow). The legacy `plf_config.yaml` was removed in 3.0.0.
 
@@ -17,7 +17,7 @@ The infrastructure deploys: VPC, ALB, Auto Scaling Group, Aurora MySQL, EFS (sha
 For upgrading the upstream WordPress version, follow [aws-marketplace-utilities/UPGRADE.md](../aws-marketplace-utilities/UPGRADE.md). WordPress-specific notes that supplement that doc:
 
 - Install method is **direct download** (`curl https://wordpress.org/wordpress-$VERSION.zip`) — no Docker base image, no source build. Look up the latest version via the upstream tags: `gh api repos/WordPress/WordPress/tags --jq '.[0:5][].name'` (WordPress doesn't publish GitHub Releases, so use tags).
-- The version variable lives in `packer/ubuntu_2204_appinstall.sh` as `WORDPRESS_VERSION=`.
+- The version variable lives in `packer/ubuntu_2404_appinstall.sh` as `WORDPRESS_VERSION=`.
 - The packer script removes the `hello.php` plugin, the `akismet` plugin, and the `twentytwentythree` / `twentytwentyfour` themes after extraction. When jumping major WordPress versions, update the bundled-theme deletions to match (e.g., add `twentytwentyfive`).
 - WordPress is **baked into the AMI** at `/root/wordpress` and copied to EFS (`/mnt/efs/wordpress`) on first boot if `wp-config.php` doesn't already exist there. Existing deployments are NOT auto-upgraded by an AMI swap — admins must update WordPress through the WP admin UI or by SSH'ing in and running `wp core update`.
 - Default WordPress codebase repo: `ordinaryexperts/aws-marketplace-oe-patterns-wordpress-default` (separate repo, default branch `develop`). It still uses Bedrock-style layout from before pattern 2.0.0 dropped Bedrock; the stack's `DEFAULT_WORDPRESS_SOURCE_URL` constant is currently dead code (defined but no `CfnParameter` reads it). Decide per release whether to (a) re-tag the default repo to match the new WP version, (b) wire it up as a parameter like Drupal's `InitializeDefaultDrupal=true` flow, or (c) delete the dead constant entirely.
@@ -107,7 +107,7 @@ This repo currently uses bare `AsgAmiId`. On the next release, introduce `NEXT_R
 
 ## Files updated each release
 
-1. `packer/ubuntu_2204_appinstall.sh` — `WORDPRESS_VERSION` and (on devenv major bumps) `SCRIPT_VERSION`
+1. `packer/ubuntu_2404_appinstall.sh` — `WORDPRESS_VERSION` and (on devenv major bumps) `SCRIPT_VERSION`
 2. `cdk/wordpress/wordpress_stack.py` — `AMI_ID` constant + comment
 3. `Makefile` `deploy` target — AMI ID parameter (rename to `AsgAmiIdvXYZ` on first version that introduces the suffix)
 4. `cdk/setup.py` — when bumping CDK / common-library pins

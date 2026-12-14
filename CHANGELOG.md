@@ -1,5 +1,7 @@
 # Unreleased
 
+# 3.2.0
+
 * Move the AMI from Ubuntu 22.04 to Ubuntu 24.04 and from PHP 8.1 (out of upstream security support) to PHP 8.3. Packer now builds from the latest Canonical 24.04 image (`source_ami_filter`) instead of a 2023 22.04 AMI pinned by ID, with gp3 build volumes.
   * Plugins and themes that don't support PHP 8.3 may break; check them before updating the stack.
 * WordPress 7.0.2 -> 7.2 for new deployments. On an existing stack the WordPress files live on EFS and WordPress updates core itself (Dashboard > Updates), so the new AMI changes only the OS and PHP.

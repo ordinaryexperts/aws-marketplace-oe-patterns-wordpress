@@ -114,3 +114,8 @@ product_info:
     Email support offered with subscription.
     https://fossoncloud.com/products/wordpress
   sku: "OE_PATTERNS_WORDPRESS"
+
+# Repricing — consumed by scripts/marketplace_reprice.py in utilities 1.10.0+.
+# All UsageBasedPricingTerm dimensions in the offer will be set to this value.
+# Quote the value to keep it as a string (the API rejects floats).
+flat_price: "0.02"

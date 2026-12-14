@@ -3,6 +3,22 @@
 update-common:
 	wget -O common.mk https://raw.githubusercontent.com/ordinaryexperts/aws-marketplace-utilities/1.10.0/common.mk
 
+REBRAND_SCRIPT_VERSION = 1.10.0
+REBRAND_SCRIPT_URL = https://raw.githubusercontent.com/ordinaryexperts/aws-marketplace-utilities/$(REBRAND_SCRIPT_VERSION)/scripts
+
+fetch-reprice-script:
+	mkdir -p scripts
+	wget -q -O scripts/marketplace_reprice.py     $(REBRAND_SCRIPT_URL)/marketplace_reprice.py
+	wget -q -O scripts/marketplace_reprice_lib.py $(REBRAND_SCRIPT_URL)/marketplace_reprice_lib.py
+
+marketplace-reprice-dry-run: build fetch-reprice-script
+	docker compose run -w /code --rm devenv \
+	  bash -c "PYTHONPATH=/code/scripts python3 /code/scripts/marketplace_reprice.py --dry-run"
+
+marketplace-reprice: build fetch-reprice-script
+	docker compose run -w /code --rm devenv \
+	  bash -c "PYTHONPATH=/code/scripts python3 /code/scripts/marketplace_reprice.py"
+
 deploy: build
 	docker compose run -w /code/cdk --rm devenv cdk deploy \
 	--require-approval never \

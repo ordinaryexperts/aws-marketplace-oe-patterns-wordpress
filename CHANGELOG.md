@@ -1,5 +1,7 @@
 # Unreleased
 
+* Flatten Marketplace pricing to $0.02/hr across all instance dimensions
+
 # 3.1.0
 
 Upgrade WordPress to the latest stable release.

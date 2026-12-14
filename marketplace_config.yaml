@@ -65,7 +65,7 @@ delivery_option:
 
     - Route 53 hosted zone for DNS
     - ACM certificate for HTTPS
-  architecture_diagram_url: "https://ordinary-experts-aws-marketplace-pattern-artifacts.s3.amazonaws.com/wordpress/3.1.0/diagram.png"
+  architecture_diagram_url: "https://ordinary-experts-aws-marketplace-pattern-artifacts.s3.amazonaws.com/wordpress/3.2.0/diagram.png"
 
 # Rebrand metadata — consumed by scripts/marketplace_rebrand.py in utilities 1.9.4+
 product_info:

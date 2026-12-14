@@ -90,7 +90,7 @@ curl https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -
 chmod 755 /tmp/wp-cli.phar
 mv /tmp/wp-cli.phar /usr/local/bin/wp
 
-pip install boto3
+pip install boto3 --break-system-packages
 cat <<EOF > /root/check-secrets.py
 #!/usr/bin/env python3
 

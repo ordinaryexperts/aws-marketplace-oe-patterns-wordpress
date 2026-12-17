@@ -5,7 +5,7 @@
 * Move the AMI from Ubuntu 22.04 / PHP 8.1 (out of upstream security support) to Debian 13 (trixie) / PHP 8.4. Debian ships security fixes for the whole package set for free (Ubuntu LTS gates many of them, such as ImageMagick, behind Ubuntu Pro).
   * Plugins and themes that don't support PHP 8.4 may break; check them before updating the stack.
   * The SSH user for the EC2 key pair is now `admin` (was `ubuntu`). SFTP access for the `wordpress` user is unchanged.
-* Files uploaded over SFTP are now group-writable, so WordPress can update or remove plugins and themes uploaded that way.
+* SFTP uploads no longer remove group write. Files and folders uploaded without explicit permissions (the WinSCP and FileZilla defaults) are now group-writable, so WordPress can update or remove plugins and themes uploaded that way. The OpenSSH `sftp` command sends your local permissions, so run `chmod -R g+w <dir>` locally before `put -r`.
 * WordPress 7.0.2 -> 7.2 for new deployments. On an existing stack the WordPress files live on EFS and WordPress updates core itself (Dashboard > Updates), so the new AMI changes only the OS and PHP.
 * Upgrade oe-patterns-cdk-common 4.5.2 -> 4.7.0: Aurora MySQL `8.0.mysql_aurora.3.04.2` -> `8.0.mysql_aurora.3.10.6` (LTS). Aurora MySQL 3.04 is past end of standard support. The stack update upgrades the cluster in place; the database is offline for a few minutes, so run it in a maintenance window.
 * devenv 2.8.4 -> 2.8.7

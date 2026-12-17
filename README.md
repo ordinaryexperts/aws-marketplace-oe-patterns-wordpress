@@ -76,6 +76,8 @@ sftp -i /path/to/your-key-file wordpress@<SftpEndpoint>
 ```
 Replace `<SftpEndpoint>` with the DNS name from the CloudFormation output.
 
+WordPress (running as `www-data`) can only update or remove uploaded plugins and themes if they are group-writable. WinSCP and FileZilla uploads are group-writable by default. The OpenSSH `sftp` command keeps your local permissions, so before uploading a plugin or theme folder with `put -r`, run `chmod -R g+w <folder>` locally.
+
 ## Stack Infrastructure
 
 ![Topology Diagram](docs/oe-wordpress-diagram-3.0.0.png)

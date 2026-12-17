@@ -24,7 +24,7 @@ deploy: build
 	--require-approval never \
 	--parameters AlbCertificateArn=arn:aws:acm:us-east-1:992593896645:certificate/943928d7-bfce-469c-b1bf-11561024580e \
 	--parameters AlbIngressCidr=0.0.0.0/0 \
-	--parameters AsgAmiIdv320=ami-00cb3be66f2335fb6 \
+	--parameters AsgAmiIdv320=ami-01d9fc5b580842acf \
 	--parameters AsgDesiredCapacity=1 \
 	--parameters AsgKeyName=oe-patterns-dev-dylan-us-east-1 \
 	--parameters AsgMaxSize=2 \

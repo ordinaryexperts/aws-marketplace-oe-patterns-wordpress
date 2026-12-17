@@ -5,9 +5,8 @@
 # broken AMI.
 set -eux
 
-# aws-marketplace-utilities commit (feature/debian-13); a SHA because raw.githubusercontent.com
-# caches branch URLs. Task 7 repins this to the 1.11.0 release tag.
-SCRIPT_VERSION=b4a52a6188a0e2cfdc87ff29c292e976a543d468
+# aws-marketplace-utilities release with the shared pre/postinstall scripts
+SCRIPT_VERSION=1.11.0
 SCRIPT_PREINSTALL=debian_13_preinstall.sh
 SCRIPT_POSTINSTALL=debian_13_postinstall.sh
 

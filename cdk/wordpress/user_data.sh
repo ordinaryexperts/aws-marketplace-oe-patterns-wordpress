@@ -308,7 +308,7 @@ fi
 
 # configure sftp key: take the launch key pair from IMDSv2 so this doesn't depend on the
 # distro's default user. With no key pair the metadata lookup 404s and the file is left empty.
-IMDS_TOKEN=$(curl -sS -X PUT http://169.254.169.254/latest/api/token -H "X-aws-ec2-metadata-token-ttl-seconds: 300")
+IMDS_TOKEN=$(curl -sSf --retry 3 -X PUT http://169.254.169.254/latest/api/token -H "X-aws-ec2-metadata-token-ttl-seconds: 300")
 curl -sSf -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" http://169.254.169.254/latest/meta-data/public-keys/0/openssh-key > /home/wordpress/.ssh/authorized_keys || true
 chmod 600 /home/wordpress/.ssh/authorized_keys
 chown wordpress:wordpress /home/wordpress/.ssh/authorized_keys
@@ -317,7 +317,6 @@ chown wordpress:wordpress /home/wordpress/.ssh/authorized_keys
 chown -R www-data:www-data /mnt/efs/wordpress
 find /mnt/efs/wordpress -type d -exec chmod 2775 {} \;
 find /mnt/efs/wordpress -type f -exec chmod 664 {} \;
-echo "umask 0002" >> /home/wordpress/.bashrc
 grep -qxF 'umask 0002' /etc/apache2/envvars || echo 'umask 0002' >> /etc/apache2/envvars
 
 # db connect helper

@@ -18,21 +18,14 @@ chmod +x "$SCRIPT_PREINSTALL"
 rm $SCRIPT_PREINSTALL
 
 # start WordPress specific stuff
-apt-get update && apt-get -y upgrade
+apt-get update
+apt-get -y upgrade
 apt-get install -y --no-install-recommends \
     acl \
-    autoconf \
     ca-certificates \
     curl \
-    dpkg-dev \
     file \
-    g++ \
-    gcc \
-    libc-dev \
-    make \
     mariadb-client \
-    pkg-config \
-    re2c \
     rsync \
     xz-utils
 
@@ -43,7 +36,8 @@ apt-get install -y msmtp msmtp-mta
 apt-get install -y --no-install-recommends apache2
 a2dissite 000-default
 rm -rvf /var/www/html
-a2dismod mpm_event && a2enmod mpm_prefork
+a2dismod mpm_event
+a2enmod mpm_prefork
 
 apt-get install -y libapache2-mod-php php-curl php-intl php-mysql php-xml php-zip php-mbstring
 apt-get install -y php-imagick php-memcache php-uploadprogress
@@ -238,7 +232,7 @@ useradd \
 
 sed -i 's|^Subsystem\s\+sftp\s\+.*|Subsystem sftp internal-sftp|' /etc/ssh/sshd_config
 sed -i '/^Subsystem.*internal-sftp/a \
-Match User wordpress\n\tChrootDirectory /mnt/efs\n\tForceCommand internal-sftp\n\tX11Forwarding no\n\tAllowTcpForwarding no\n' /etc/ssh/sshd_config
+Match User wordpress\n\tChrootDirectory /mnt/efs\n\tForceCommand internal-sftp -u 0002\n\tX11Forwarding no\n\tAllowTcpForwarding no\n' /etc/ssh/sshd_config
 
 # Add wordpress to www-data group
 usermod -aG www-data wordpress

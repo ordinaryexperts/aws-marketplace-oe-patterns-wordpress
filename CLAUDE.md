@@ -93,7 +93,7 @@ The `CustomWpConfigParameterArn` flow lets users inject PHP into `wp-config.php`
 `TEMPLATE_VERSION` env var → `git describe` → `"CICD"` fallback (top of `wordpress_stack.py`).
 
 ### Versioned AMI parameter (per utilities UPGRADE.md 2.3.1)
-This repo currently uses bare `AsgAmiId`. On the next release, introduce `NEXT_RELEASE_PREFIX = "vXYZ"` (dots stripped) and pass `ami_id_param_name_suffix=NEXT_RELEASE_PREFIX` to the `Asg(...)` construct so customers force a real AMI swap on upgrade. Requires `oe-patterns-cdk-common >= 4.2.6`.
+The AMI parameter is versioned (`AsgAmiIdv320` for 3.2.0): `NEXT_RELEASE_PREFIX` in `wordpress_stack.py` is passed as `ami_id_param_name_suffix` to the `Asg(...)` construct so customers force a real AMI swap on upgrade. Bump `NEXT_RELEASE_PREFIX` (version with dots stripped) and the Makefile `AsgAmiIdvNNN` each release.
 
 ### Secrets management
 - WordPress salts → `Secret` construct + `check-secrets.py` self-heals missing keys
@@ -109,7 +109,7 @@ This repo currently uses bare `AsgAmiId`. On the next release, introduce `NEXT_R
 
 1. `packer/debian_13_appinstall.sh` — `WORDPRESS_VERSION` and (on devenv major bumps) `SCRIPT_VERSION`
 2. `cdk/wordpress/wordpress_stack.py` — `AMI_ID` constant + comment
-3. `Makefile` `deploy` target — AMI ID parameter (rename to `AsgAmiIdvXYZ` on first version that introduces the suffix)
+3. `wordpress_stack.py` `NEXT_RELEASE_PREFIX` and the Makefile `deploy` target `AsgAmiIdvNNN` parameter — bump both each release
 4. `cdk/setup.py` — when bumping CDK / common-library pins
 5. `CHANGELOG.md`
 6. Git tag with the new pattern version

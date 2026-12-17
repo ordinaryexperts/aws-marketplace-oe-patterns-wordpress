@@ -5,14 +5,16 @@
 # broken AMI.
 set -eux
 
-SCRIPT_VERSION=1.10.3
-SCRIPT_PREINSTALL=ubuntu_2204_2404_preinstall.sh
-SCRIPT_POSTINSTALL=ubuntu_2204_2404_postinstall.sh
+# aws-marketplace-utilities commit (feature/debian-13); a SHA because raw.githubusercontent.com
+# caches branch URLs. Task 7 repins this to the 1.11.0 release tag.
+SCRIPT_VERSION=b4a52a6188a0e2cfdc87ff29c292e976a543d468
+SCRIPT_PREINSTALL=debian_13_preinstall.sh
+SCRIPT_POSTINSTALL=debian_13_postinstall.sh
 
 # preinstall steps
-curl -O "https://raw.githubusercontent.com/ordinaryexperts/aws-marketplace-utilities/$SCRIPT_VERSION/packer_provisioning_scripts/$SCRIPT_PREINSTALL"
-chmod +x $SCRIPT_PREINSTALL
-./$SCRIPT_PREINSTALL --install-efs-utils
+curl -fO "https://raw.githubusercontent.com/ordinaryexperts/aws-marketplace-utilities/$SCRIPT_VERSION/packer_provisioning_scripts/$SCRIPT_PREINSTALL"
+chmod +x "$SCRIPT_PREINSTALL"
+./"$SCRIPT_PREINSTALL" --install-efs-utils
 rm $SCRIPT_PREINSTALL
 
 # start WordPress specific stuff
@@ -46,7 +48,12 @@ a2dismod mpm_event && a2enmod mpm_prefork
 apt-get install -y libapache2-mod-php php-curl php-intl php-mysql php-xml php-zip php-mbstring
 apt-get install -y php-imagick php-memcache php-uploadprogress
 
-cat <<EOF > /etc/php/8.3/apache2/conf.d/opcache-recommended.ini
+# conf.d path tracks the distro's PHP version (8.4 on Debian 13)
+PHP_VER=$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')
+PHP_CONF_D=/etc/php/$PHP_VER/apache2/conf.d
+test -d "$PHP_CONF_D"
+
+cat <<EOF > "$PHP_CONF_D"/opcache-recommended.ini
 opcache.memory_consumption=128
 opcache.interned_strings_buffer=8
 opcache.max_accelerated_files=4000
@@ -54,13 +61,12 @@ opcache.revalidate_freq=2
 opcache.fast_shutdown=1
 EOF
 
-cat <<EOF > /etc/php/8.3/apache2/conf.d/error-logging.ini
+cat <<EOF > "$PHP_CONF_D"/error-logging.ini
 error_reporting = E_ERROR | E_WARNING | E_PARSE | E_CORE_ERROR | E_CORE_WARNING | E_COMPILE_ERROR | E_COMPILE_WARNING | E_RECOVERABLE_ERROR
 display_errors = Off
 display_startup_errors = Off
 log_errors = On
 error_log = /var/log/apache2/php-error.log
-log_errors_max_len = 1024
 ignore_repeated_errors = On
 ignore_repeated_source = Off
 html_errors = Off
@@ -90,7 +96,7 @@ curl https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -
 chmod 755 /tmp/wp-cli.phar
 mv /tmp/wp-cli.phar /usr/local/bin/wp
 
-pip install boto3 --break-system-packages
+apt-get -y install python3-boto3
 cat <<EOF > /root/check-secrets.py
 #!/usr/bin/env python3
 
@@ -247,7 +253,7 @@ a2ensite wordpress
 systemctl disable apache2
 
 # post install steps
-curl -O "https://raw.githubusercontent.com/ordinaryexperts/aws-marketplace-utilities/$SCRIPT_VERSION/packer_provisioning_scripts/$SCRIPT_POSTINSTALL"
+curl -fO "https://raw.githubusercontent.com/ordinaryexperts/aws-marketplace-utilities/$SCRIPT_VERSION/packer_provisioning_scripts/$SCRIPT_POSTINSTALL"
 chmod +x "$SCRIPT_POSTINSTALL"
 ./"$SCRIPT_POSTINSTALL"
 rm $SCRIPT_POSTINSTALL

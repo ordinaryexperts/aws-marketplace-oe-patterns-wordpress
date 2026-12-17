@@ -19,9 +19,9 @@ After that you can just launch the CloudFormation stack and fill out the require
 
 ## Technical Details
 
-* Ubuntu 24.04
+* Debian 13 (trixie)
 * Apache 2.4
-* PHP 8.3
+* PHP 8.4
 
 The AWS stack uses Amazon Elastic Compute Cloud (Amazon EC2), Amazon Virtual Public Cloud (Amazon VPC), Amazon Aurora, Amazon Elastic File System (Amazon EFS), Amazon Simple Email Service (Amazon SES), AWS Systems Manager, and Amazon Secrets Manager.
 
@@ -63,7 +63,7 @@ Then, configure an SFTP client with:
 * Protocol: SFTP
 * Hostname: 127.0.0.1
 * Port: 2222
-* Username: ubuntu
+* Username: admin
 * Auth Method: Public Key - select the PEM file from the Key Pair indicated in the `AsgKeyName` parameter
 
 #### Native SFTP

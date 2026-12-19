@@ -19,9 +19,9 @@ After that you can just launch the CloudFormation stack and fill out the require
 
 ## Technical Details
 
-* Ubuntu 22.04
+* Debian 13 (trixie)
 * Apache 2.4
-* PHP 8.1
+* PHP 8.4
 
 The AWS stack uses Amazon Elastic Compute Cloud (Amazon EC2), Amazon Virtual Public Cloud (Amazon VPC), Amazon Aurora, Amazon Elastic File System (Amazon EFS), Amazon Simple Email Service (Amazon SES), AWS Systems Manager, and Amazon Secrets Manager.
 
@@ -63,7 +63,7 @@ Then, configure an SFTP client with:
 * Protocol: SFTP
 * Hostname: 127.0.0.1
 * Port: 2222
-* Username: ubuntu
+* Username: admin
 * Auth Method: Public Key - select the PEM file from the Key Pair indicated in the `AsgKeyName` parameter
 
 #### Native SFTP
@@ -75,6 +75,8 @@ After the stack deploys, check the `SftpEndpoint` output in CloudFormation. You 
 sftp -i /path/to/your-key-file wordpress@<SftpEndpoint>
 ```
 Replace `<SftpEndpoint>` with the DNS name from the CloudFormation output.
+
+WordPress (running as `www-data`) can only update or remove uploaded plugins and themes if they are group-writable. WinSCP and FileZilla uploads are group-writable by default. The OpenSSH `sftp` command keeps your local permissions, so before uploading a plugin or theme folder with `put -r`, run `chmod -R g+w <folder>` locally.
 
 ## Stack Infrastructure
 

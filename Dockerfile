@@ -1,4 +1,4 @@
-FROM ordinaryexperts/aws-marketplace-patterns-devenv:2.8.4
+FROM ordinaryexperts/aws-marketplace-patterns-devenv:2.8.7
 # FROM devenv:latest
 # 2.8.4 bakes in playwright + chromium so `make test-integration` works
 # without per-run pip installs / browser downloads.

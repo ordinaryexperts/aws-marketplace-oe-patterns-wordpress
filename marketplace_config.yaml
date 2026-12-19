@@ -25,9 +25,9 @@ template_pattern: "wordpress"
 include_standalone_ami: false
 
 # AMI / OS metadata
-operating_system: "UBUNTU"
-operating_system_version: "24.04"
-username: "ubuntu"
+operating_system: "DEBIAN"
+operating_system_version: "13"
+username: "admin"
 recommended_instance_type: "m5.large"
 
 usage_instructions: >-
@@ -51,7 +51,7 @@ delivery_option:
 
     - VPC with public and private subnets (or bring your own VPC)
     - Application Load Balancer with ACM certificate for HTTPS
-    - Auto Scaling Group running Apache 2.4 + PHP 8.3 + WordPress 7.2 (Ubuntu 24.04)
+    - Auto Scaling Group running Apache 2.4 + PHP 8.4 + WordPress 7.2 (Debian 13)
     - Aurora MySQL 8.0 cluster (multi-AZ)
     - EFS for shared wp-content (uploads, themes, plugins) — mounted across all instances
     - SES domain identity + msmtp on the instance for outbound email (password reset, notifications)
@@ -65,7 +65,7 @@ delivery_option:
 
     - Route 53 hosted zone for DNS
     - ACM certificate for HTTPS
-  architecture_diagram_url: "https://ordinary-experts-aws-marketplace-pattern-artifacts.s3.amazonaws.com/wordpress/3.1.0/diagram.png"
+  architecture_diagram_url: "https://ordinary-experts-aws-marketplace-pattern-artifacts.s3.amazonaws.com/wordpress/3.2.0/diagram.png"
 
 # Rebrand metadata — consumed by scripts/marketplace_rebrand.py in utilities 1.9.4+
 product_info:
@@ -92,7 +92,7 @@ product_info:
     We support multiple availability zones using an RDS Aurora MySQL cluster and
     EC2 Auto Scaling Groups.
   highlights:
-    - "Production-ready WordPress 7.2 site on Apache + PHP 8.3"
+    - "Production-ready WordPress 7.2 site on Apache + PHP 8.4"
     - "Integrated with AWS Certificate Manager for HTTPS support"
     - "Logs in CloudWatch Logs, remote access via Session Manager, optional SFTP via NLB"
   categories:

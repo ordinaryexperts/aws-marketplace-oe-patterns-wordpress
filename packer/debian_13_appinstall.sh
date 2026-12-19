@@ -5,32 +5,26 @@
 # broken AMI.
 set -eux
 
-SCRIPT_VERSION=1.10.3
-SCRIPT_PREINSTALL=ubuntu_2204_2404_preinstall.sh
-SCRIPT_POSTINSTALL=ubuntu_2204_2404_postinstall.sh
+# aws-marketplace-utilities release with the shared pre/postinstall scripts
+SCRIPT_VERSION=1.11.0
+SCRIPT_PREINSTALL=debian_13_preinstall.sh
+SCRIPT_POSTINSTALL=debian_13_postinstall.sh
 
 # preinstall steps
-curl -O "https://raw.githubusercontent.com/ordinaryexperts/aws-marketplace-utilities/$SCRIPT_VERSION/packer_provisioning_scripts/$SCRIPT_PREINSTALL"
-chmod +x $SCRIPT_PREINSTALL
-./$SCRIPT_PREINSTALL --install-efs-utils
+curl -fO "https://raw.githubusercontent.com/ordinaryexperts/aws-marketplace-utilities/$SCRIPT_VERSION/packer_provisioning_scripts/$SCRIPT_PREINSTALL"
+chmod +x "$SCRIPT_PREINSTALL"
+./"$SCRIPT_PREINSTALL" --install-efs-utils
 rm $SCRIPT_PREINSTALL
 
 # start WordPress specific stuff
-apt-get update && apt-get -y upgrade
+apt-get update
+apt-get -y upgrade
 apt-get install -y --no-install-recommends \
     acl \
-    autoconf \
     ca-certificates \
     curl \
-    dpkg-dev \
     file \
-    g++ \
-    gcc \
-    libc-dev \
-    make \
     mariadb-client \
-    pkg-config \
-    re2c \
     rsync \
     xz-utils
 
@@ -41,12 +35,18 @@ apt-get install -y msmtp msmtp-mta
 apt-get install -y --no-install-recommends apache2
 a2dissite 000-default
 rm -rvf /var/www/html
-a2dismod mpm_event && a2enmod mpm_prefork
+a2dismod mpm_event
+a2enmod mpm_prefork
 
 apt-get install -y libapache2-mod-php php-curl php-intl php-mysql php-xml php-zip php-mbstring
 apt-get install -y php-imagick php-memcache php-uploadprogress
 
-cat <<EOF > /etc/php/8.3/apache2/conf.d/opcache-recommended.ini
+# conf.d path tracks the distro's PHP version (8.4 on Debian 13)
+PHP_VER=$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')
+PHP_CONF_D=/etc/php/$PHP_VER/apache2/conf.d
+test -d "$PHP_CONF_D"
+
+cat <<EOF > "$PHP_CONF_D"/opcache-recommended.ini
 opcache.memory_consumption=128
 opcache.interned_strings_buffer=8
 opcache.max_accelerated_files=4000
@@ -54,13 +54,12 @@ opcache.revalidate_freq=2
 opcache.fast_shutdown=1
 EOF
 
-cat <<EOF > /etc/php/8.3/apache2/conf.d/error-logging.ini
+cat <<EOF > "$PHP_CONF_D"/error-logging.ini
 error_reporting = E_ERROR | E_WARNING | E_PARSE | E_CORE_ERROR | E_CORE_WARNING | E_COMPILE_ERROR | E_COMPILE_WARNING | E_RECOVERABLE_ERROR
 display_errors = Off
 display_startup_errors = Off
 log_errors = On
 error_log = /var/log/apache2/php-error.log
-log_errors_max_len = 1024
 ignore_repeated_errors = On
 ignore_repeated_source = Off
 html_errors = Off
@@ -90,7 +89,7 @@ curl https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -
 chmod 755 /tmp/wp-cli.phar
 mv /tmp/wp-cli.phar /usr/local/bin/wp
 
-pip install boto3 --break-system-packages
+apt-get -y install python3-boto3
 cat <<EOF > /root/check-secrets.py
 #!/usr/bin/env python3
 
@@ -232,7 +231,7 @@ useradd \
 
 sed -i 's|^Subsystem\s\+sftp\s\+.*|Subsystem sftp internal-sftp|' /etc/ssh/sshd_config
 sed -i '/^Subsystem.*internal-sftp/a \
-Match User wordpress\n\tChrootDirectory /mnt/efs\n\tForceCommand internal-sftp\n\tX11Forwarding no\n\tAllowTcpForwarding no\n' /etc/ssh/sshd_config
+Match User wordpress\n\tChrootDirectory /mnt/efs\n\tForceCommand internal-sftp -u 0002\n\tX11Forwarding no\n\tAllowTcpForwarding no\n' /etc/ssh/sshd_config
 
 # Add wordpress to www-data group
 usermod -aG www-data wordpress
@@ -247,7 +246,7 @@ a2ensite wordpress
 systemctl disable apache2
 
 # post install steps
-curl -O "https://raw.githubusercontent.com/ordinaryexperts/aws-marketplace-utilities/$SCRIPT_VERSION/packer_provisioning_scripts/$SCRIPT_POSTINSTALL"
+curl -fO "https://raw.githubusercontent.com/ordinaryexperts/aws-marketplace-utilities/$SCRIPT_VERSION/packer_provisioning_scripts/$SCRIPT_POSTINSTALL"
 chmod +x "$SCRIPT_POSTINSTALL"
 ./"$SCRIPT_POSTINSTALL"
 rm $SCRIPT_POSTINSTALL

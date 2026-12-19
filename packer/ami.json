@@ -9,11 +9,11 @@
       "type": "amazon-ebs",
       "region": "us-east-1",
       "instance_type": "m5.xlarge",
-      "ssh_username": "ubuntu",
+      "ssh_username": "admin",
       "ami_name": "ordinary-experts-patterns-wordpress-{{user `version`}}-{{isotime \"20060102-0304\"}}",
       "launch_block_device_mappings": [
         {
-          "device_name": "/dev/sda1",
+          "device_name": "/dev/xvda",
           "volume_type": "gp3",
           "volume_size": 40,
           "delete_on_termination": true
@@ -21,10 +21,10 @@
       ],
       "source_ami_filter": {
         "owners": [
-          "099720109477"
+          "136693071363"
         ],
         "filters": {
-          "name": "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*",
+          "name": "debian-13-amd64-*",
           "virtualization-type": "hvm",
           "root-device-type": "ebs"
         },
@@ -36,7 +36,7 @@
     {
       "type": "shell",
       "execute_command": "{{.Vars}} sudo -S -E bash '{{.Path}}'",
-      "script": "./packer/ubuntu_2404_appinstall.sh"
+      "script": "./packer/debian_13_appinstall.sh"
     }
   ],
   "post-processors": [

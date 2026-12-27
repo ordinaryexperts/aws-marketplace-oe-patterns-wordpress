@@ -130,7 +130,11 @@ systemctl start amazon-cloudwatch-agent
 
 /root/check-secrets.py ${AWS::Region} ${SecretArn}
 
+# /opt/oe/patterns holds the instance, app and DB credentials; only root reads it
+# (this script and the connect-to-db helper), so create everything root-only
+umask 077
 mkdir -p /opt/oe/patterns/wordpress
+chmod 700 /opt/oe/patterns /opt/oe/patterns/wordpress
 aws ssm get-parameter \
     --name "/aws/reference/secretsmanager/${InstanceSecretName}" \
     --with-decryption \
@@ -149,32 +153,35 @@ aws ssm get-parameter \
 
 # secretsmanager
 SECRET_ARN="${SecretArn}"
-echo $SECRET_ARN >> /opt/oe/patterns/wordpress/secret-arn.txt
+echo $SECRET_ARN > /opt/oe/patterns/wordpress/secret-arn.txt
 
 SECRET_NAME=$(aws secretsmanager list-secrets --query "SecretList[?ARN=='$SECRET_ARN'].Name" --output text)
-echo $SECRET_NAME >> /opt/oe/patterns/wordpress/secret-name.txt
+echo $SECRET_NAME > /opt/oe/patterns/wordpress/secret-name.txt
 
 aws ssm get-parameter \
     --name "/aws/reference/secretsmanager/$SECRET_NAME" \
     --with-decryption \
     --query Parameter.Value \
-| jq -r . >> /opt/oe/patterns/wordpress/secret.json
+| jq -r . > /opt/oe/patterns/wordpress/secret.json
 
 DB_SECRET_ARN="${DbSecretArn}"
-echo $DB_SECRET_ARN >> /opt/oe/patterns/wordpress/db-secret-arn.txt
+echo $DB_SECRET_ARN > /opt/oe/patterns/wordpress/db-secret-arn.txt
 
 DB_SECRET_NAME=$(aws secretsmanager list-secrets --query "SecretList[?ARN=='$DB_SECRET_ARN'].Name" --output text)
-echo $DB_SECRET_NAME >> /opt/oe/patterns/wordpress/db-secret-name.txt
+echo $DB_SECRET_NAME > /opt/oe/patterns/wordpress/db-secret-name.txt
 
 aws ssm get-parameter \
     --name "/aws/reference/secretsmanager/$DB_SECRET_NAME" \
     --with-decryption \
     --query Parameter.Value \
-| jq -r . >> /opt/oe/patterns/wordpress/db-secret.json
+| jq -r . > /opt/oe/patterns/wordpress/db-secret.json
 
 # database values
 jq -n --arg host "${DbCluster.Endpoint.Address}" --arg port "${DbCluster.Endpoint.Port}" \
    '{host: $host, port: $port}' > /opt/oe/patterns/wordpress/db.json
+chown root:root /opt/oe/patterns/instance.json /opt/oe/patterns/wordpress/*
+chmod 600 /opt/oe/patterns/instance.json /opt/oe/patterns/wordpress/*
+umask 022
 
 # efs
 mkdir /mnt/efs
@@ -218,6 +225,8 @@ if [ -f "$WP_CONFIG_FILE" ]; then
   # wp-config.php exists, replace the custom config block
   sed -i "/\/\* START: OE PATTERN CUSTOM CONFIG FROM PARAMETER STORE \*/,/\/\* END: OE PATTERN CUSTOM CONFIG FROM PARAMETER STORE \*/c\/* START: OE PATTERN CUSTOM CONFIG FROM PARAMETER STORE */\n$CUSTOM_CONFIG\n/* END: OE PATTERN CUSTOM CONFIG FROM PARAMETER STORE */" "$WP_CONFIG_FILE"
 else
+  # holds DB_PASSWORD and the auth keys/salts: create it unreadable; owner and mode are set below
+  umask 077
   cat <<EOF > "$WP_CONFIG_FILE"
 <?php
 /**
@@ -304,6 +313,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /** Sets up WordPress vars and included files. */
 require_once ABSPATH . 'wp-settings.php';
 EOF
+  umask 022
 fi
 
 # configure sftp key: take the launch key pair from IMDSv2 so this doesn't depend on the
@@ -316,7 +326,12 @@ chown wordpress:wordpress /home/wordpress/.ssh/authorized_keys
 # Permissions
 chown -R www-data:www-data /mnt/efs/wordpress
 find /mnt/efs/wordpress -type d -exec chmod 2775 {} \;
-find /mnt/efs/wordpress -type f -exec chmod 664 {} \;
+find /mnt/efs/wordpress -type f ! -path /mnt/efs/wordpress/wp-config.php -exec chmod 664 {} \;
+# wp-config.php holds DB_PASSWORD and the auth keys/salts: only Apache/PHP (www-data) reads it.
+# Kept writable by its owner for plugins that edit it (e.g. caching plugins adding WP_CACHE).
+# Re-applied by every new instance (they all share it on EFS), so a mode changed by a plugin or by hand is fixed.
+chown www-data:www-data /mnt/efs/wordpress/wp-config.php
+chmod 640 /mnt/efs/wordpress/wp-config.php
 grep -qxF 'umask 0002' /etc/apache2/envvars || echo 'umask 0002' >> /etc/apache2/envvars
 
 # db connect helper
@@ -328,7 +343,12 @@ port=`jq -r '.port' /opt/oe/patterns/wordpress/db.json`
 username=`jq -r '.username' /opt/oe/patterns/wordpress/db-secret.json`
 password=`jq -r '.password' /opt/oe/patterns/wordpress/db-secret.json`
 
-mysql -u $username -P $port -h $host --password=$password wordpress
+# Pass the credentials in a private option file, not on the command line,
+# where every local user could read the password in ps.
+cnf=$(mktemp)
+trap 'rm -f "$cnf"' EXIT
+printf '[client]\nuser=%s\npassword="%s"\nhost=%s\nport=%s\n' "$username" "$password" "$host" "$port" > "$cnf"
+mysql --defaults-extra-file="$cnf" wordpress
 EOF
 chmod 755 /usr/local/bin/connect-to-db
 
@@ -342,6 +362,9 @@ cp /etc/ssl/certs/apache-selfsigned.crt /usr/local/share/ca-certificates/
 update-ca-certificates
 
 # ses msmtp setup
+# holds the SES SMTP credentials; PHP's mail() runs msmtp (sendmail_path) as www-data
+umask 077
+install -m 0640 -o root -g www-data /dev/null /etc/msmtprc
 cat <<EOF > /etc/msmtprc
 defaults
 tls on
@@ -357,6 +380,7 @@ user $ACCESS_KEY_ID
 password $SMTP_PASSWORD
 from no-reply@${HostedZoneName}
 EOF
+umask 022
 
 HOST_ENTRY="${DnsHostname}"
 if ! grep -q "127.0.0.1.*$HOST_ENTRY" /etc/hosts; then

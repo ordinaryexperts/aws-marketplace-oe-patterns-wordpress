@@ -6,7 +6,7 @@
 set -eux
 
 # aws-marketplace-utilities release with the shared pre/postinstall scripts
-SCRIPT_VERSION=1.11.0
+SCRIPT_VERSION=1.14.0
 SCRIPT_PREINSTALL=debian_13_preinstall.sh
 SCRIPT_POSTINSTALL=debian_13_postinstall.sh
 

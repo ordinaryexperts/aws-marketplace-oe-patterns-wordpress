@@ -4,6 +4,7 @@
   * `/opt/oe/patterns` (instance, app-salt and DB credential JSON) is now root-only: directories `0700`, files `0600`. Run `connect-to-db` with `sudo`.
   * `/etc/msmtprc` (SES SMTP credentials) is now `root:www-data 0640`, so PHP mail still works.
   * `wp-config.php` (DB password, auth keys and salts) is now `www-data:www-data 0640` and is reset to that on every instance launch. Other site files keep `664`/`2775`.
+* `connect-to-db` passes the database credentials in a temporary root-only option file instead of on the `mysql` command line, where other local users could see the password with `ps`.
 * Files under `/opt/oe/patterns` are now overwritten instead of appended to, so re-running the user data no longer produces invalid JSON.
 
 # 3.2.0

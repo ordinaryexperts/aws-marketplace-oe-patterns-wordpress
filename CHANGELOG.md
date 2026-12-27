@@ -1,11 +1,16 @@
 # Unreleased
 
+# 3.2.1
+
 * Secret files on the instance are no longer world-readable (applied when instances are replaced, e.g. by bumping `AsgReprovisionString`):
   * `/opt/oe/patterns` (instance, app-salt and DB credential JSON) is now root-only: directories `0700`, files `0600`. Run `connect-to-db` with `sudo`.
   * `/etc/msmtprc` (SES SMTP credentials) is now `root:www-data 0640`, so PHP mail still works.
   * `wp-config.php` (DB password, auth keys and salts) is now `www-data:www-data 0640` and is reset to that on every instance launch. Other site files keep `664`/`2775`.
 * `connect-to-db` passes the database credentials in a temporary root-only option file instead of on the `mysql` command line, where other local users could see the password with `ps`.
 * Files under `/opt/oe/patterns` are now overwritten instead of appended to, so re-running the user data no longer produces invalid JSON.
+* Rebuilt AMI with current Debian 13 package updates (aws-marketplace-utilities provisioning scripts 1.11.0 -> 1.14.0; no change to the Debian provisioning steps). WordPress 7.2 is unchanged.
+* Upgrade oe-patterns-cdk-common 4.7.0 -> 4.11.0. The ASG system log group (boot and OS logs: cloud-init, syslog, auth.log) now keeps logs for 90 days instead of 2 years; on stack update, CloudWatch expires events older than 90 days. The app log group still keeps 2 years. No other resource changes.
+* Bump versioned AMI parameter to `AsgAmiIdv321`
 
 # 3.2.0
 

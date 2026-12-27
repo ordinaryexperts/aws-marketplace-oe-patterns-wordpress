@@ -1,5 +1,11 @@
 # Unreleased
 
+* Secret files on the instance are no longer world-readable (applied when instances are replaced, e.g. by bumping `AsgReprovisionString`):
+  * `/opt/oe/patterns` (instance, app-salt and DB credential JSON) is now root-only: directories `0700`, files `0600`. Run `connect-to-db` with `sudo`.
+  * `/etc/msmtprc` (SES SMTP credentials) is now `root:www-data 0640`, so PHP mail still works.
+  * `wp-config.php` (DB password, auth keys and salts) is now `www-data:www-data 0640` and is reset to that on every instance launch. Other site files keep `664`/`2775`.
+* Files under `/opt/oe/patterns` are now overwritten instead of appended to, so re-running the user data no longer produces invalid JSON.
+
 # 3.2.0
 
 * Move the AMI from Ubuntu 22.04 / PHP 8.1 (out of upstream security support) to Debian 13 (trixie) / PHP 8.4. Debian ships security fixes for the whole package set for free (Ubuntu LTS gates many of them, such as ImageMagick, behind Ubuntu Pro).

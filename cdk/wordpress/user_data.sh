@@ -387,6 +387,96 @@ if ! grep -q "127.0.0.1.*$HOST_ENTRY" /etc/hosts; then
     sed -i "/127.0.0.1/s/$/ $HOST_ENTRY/" /etc/hosts
 fi
 
-systemctl enable apache2 && systemctl start apache2
+# ALB health check endpoint (/elb-check, the target group's HealthCheckPath).
+# "/" can't be used: on a site whose installer hasn't been run WordPress answers
+# it with a 302 to /wp-admin/install.php, and an installed site can redirect a
+# request whose Host is the instance IP (as the ALB sends) to the site URL.
+# This script lives outside the WordPress docroot and doesn't load WordPress:
+# it answers 200 only when Apache runs PHP, the WordPress files on EFS are
+# readable and the database in wp-config.php answers a query, else 503.
+mkdir -p /var/www/elb-check/stub
+cat <<'EOF' > /var/www/elb-check/elb-check.php
+<?php
+// ALB target group health check, served at /elb-check (see the pattern's
+// user_data.sh). The response says nothing but "ok" or "unavailable".
+header('Content-Type: text/plain');
+header('Cache-Control: no-store');
+
+function oe_unavailable() {
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+    http_response_code(503);
+    echo "unavailable\n";
+    exit;
+}
+
+$wp_dir = '/var/www/wordpress';
+if (!is_readable($wp_dir . '/wp-config.php') || !is_readable($wp_dir . '/wp-includes/version.php')) {
+    oe_unavailable();
+}
+
+// wp-config.php ends with require_once ABSPATH . 'wp-settings.php'. Point
+// ABSPATH at an empty stub so only its settings (DB_*) are read and WordPress
+// (plugins, themes, the installer and its redirects) never runs.
+define('ABSPATH', __DIR__ . '/stub/');
+ob_start();
+try {
+    require $wp_dir . '/wp-config.php';
+} catch (Throwable $e) {
+    oe_unavailable();
+}
+ob_end_clean();
+if (!defined('DB_HOST') || !defined('DB_USER') || !defined('DB_PASSWORD') || !defined('DB_NAME')) {
+    oe_unavailable();
+}
+
+$host = DB_HOST;
+$port = 3306;
+if (preg_match('/^(.+):(\d+)$/', $host, $m)) {
+    $host = $m[1];
+    $port = (int) $m[2];
+}
+mysqli_report(MYSQLI_REPORT_OFF);
+$db = mysqli_init();
+$db->options(MYSQLI_OPT_CONNECT_TIMEOUT, 3);
+$db->options(MYSQLI_OPT_READ_TIMEOUT, 3);
+$flags = defined('MYSQL_CLIENT_FLAGS') ? MYSQL_CLIENT_FLAGS : 0;
+if (!@$db->real_connect($host, DB_USER, DB_PASSWORD, DB_NAME, $port, null, $flags)) {
+    oe_unavailable();
+}
+$result = $db->query('SELECT 1');
+$db->close();
+if ($result === false) {
+    oe_unavailable();
+}
+echo "ok\n";
+EOF
+: > /var/www/elb-check/stub/wp-settings.php
+chown -R root:root /var/www/elb-check
+chmod 755 /var/www/elb-check /var/www/elb-check/stub
+chmod 644 /var/www/elb-check/elb-check.php /var/www/elb-check/stub/wp-settings.php
+# Without mod_php Apache would send the .php file as a static 200, so the
+# location is denied (403, unhealthy) unless PHP is loaded.
+cat <<'EOF' > /etc/apache2/conf-available/elb-check.conf
+Alias /elb-check /var/www/elb-check/elb-check.php
+<Directory /var/www/elb-check>
+    Options None
+    AllowOverride None
+    <IfModule php_module>
+        Require all granted
+    </IfModule>
+    <IfModule !php_module>
+        Require all denied
+    </IfModule>
+</Directory>
+EOF
+a2enconf elb-check
+
+# Signal CloudFormation only once the app answers the ALB health check
+# through Apache, PHP and the database (up to 5 minutes).
+systemctl enable apache2 \
+  && systemctl start apache2 \
+  && curl -skf -o /dev/null --max-time 5 --retry 60 --retry-delay 5 --retry-all-errors https://localhost/elb-check
 
 cfn-signal --exit-code $? --stack ${AWS::StackName} --resource Asg --region ${AWS::Region}

@@ -37,6 +37,9 @@ deploy: build
 	--parameters SesCreateDomainIdentity="false" \
 	--parameters SftpIngressCidr=0.0.0.0/0
 
+test-unit: build
+	docker compose run -w /code/cdk --rm devenv python3 -m pytest -v tests/unit
+
 # Run the playwright smoke test against the deployed dev stack.
 # Override BASE_URL=... to test a different stack.
 test-integration: build

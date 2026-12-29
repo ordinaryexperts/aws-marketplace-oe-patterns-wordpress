@@ -1,5 +1,8 @@
 # Unreleased
 
+* The ALB health check now uses `/elb-check` instead of `/`. On a new stack, `/` answers 302 (to the WordPress installer) until the installer is run, so the target was reported unhealthy (`Target.ResponseCodeMismatch`). `/elb-check` is a small PHP script outside the WordPress docroot that doesn't load WordPress. It answers 200 when Apache runs PHP, the WordPress files on EFS are readable and the database answers a query, and 503 (or 403 if PHP isn't loaded) otherwise. Its response is only `ok` or `unavailable`. The Host header doesn't matter and no login is needed. The ASG still uses EC2 health checks, so a database outage marks targets unhealthy but doesn't replace instances.
+* Instances signal CloudFormation only after `/elb-check` answers 200 on the instance (up to 5 minutes), not as soon as Apache starts. An instance that can't serve the site now fails its launch or rolling update instead of reporting success.
+
 # 3.2.1
 
 * Secret files on the instance are no longer world-readable (applied when instances are replaced, e.g. by bumping `AsgReprovisionString`):

@@ -79,7 +79,7 @@ Runs on each boot:
 4. Mounts EFS, copies the AMI-baked WordPress into EFS on first boot, symlinks `/var/www/wordpress`
 5. Writes / patches `wp-config.php` — including a fenced custom-config block populated from the SSM Parameter referenced by `CustomWpConfigParameterArn`
 6. Configures msmtp (SES), self-signed Apache cert, SFTP user authorized_keys
-7. Starts Apache, signals CloudFormation
+7. Writes the `/elb-check` ALB health check script (outside the docroot; checks PHP, EFS and the DB without loading WordPress), starts Apache, and signals CloudFormation once `/elb-check` answers 200
 
 The `CustomWpConfigParameterArn` flow lets users inject PHP into `wp-config.php` via an SSM Secure String. Changes only take effect when `AsgReprovisionString` is bumped (forces ASG instance replacement).
 

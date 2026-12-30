@@ -1,5 +1,15 @@
 #!/bin/bash
 
+# fail MSG: signal CloudFormation FAILURE and stop instead of running a broken instance
+fail() { echo "ERROR: $1"; cfn-signal --exit-code 1 --stack ${AWS::StackName} --resource Asg --region ${AWS::Region}; exit 1; }
+# need_keys FILE KEY...: fail unless the JSON in FILE has a value for each KEY (a failed
+# fetch leaves FILE empty, and jq -r turns a missing key into "null")
+need_keys() {
+    local f=$1; shift
+    jq -e '. as $o | all($ARGS.positional[]; (($o[.] // "") | tostring) != "")' "$f" --args "$@" >/dev/null \
+        || fail "$f has no value for one of: $*"
+}
+
 # aws cloudwatch
 cat <<EOF > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
 {
@@ -34,90 +44,20 @@ cat <<EOF > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
     "logs_collected": {
       "files": {
         "collect_list": [
-          {
-            "file_path": "/opt/aws/amazon-cloudwatch-agent/logs/amazon-cloudwatch-agent.log",
-            "log_group_name": "${AsgSystemLogGroup}",
-            "log_stream_name": "{instance_id}-/opt/aws/amazon-cloudwatch-agent/logs/amazon-cloudwatch-agent.log",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/dpkg.log",
-            "log_group_name": "${AsgSystemLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/dpkg.log",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/apt/history.log",
-            "log_group_name": "${AsgSystemLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/apt/history.log",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/cloud-init.log",
-            "log_group_name": "${AsgSystemLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/cloud-init.log",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/cloud-init-output.log",
-            "log_group_name": "${AsgSystemLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/cloud-init-output.log",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/auth.log",
-            "log_group_name": "${AsgSystemLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/auth.log",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/syslog",
-            "log_group_name": "${AsgSystemLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/syslog",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/amazon/ssm/amazon-ssm-agent.log",
-            "log_group_name": "${AsgSystemLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/amazon/ssm/amazon-ssm-agent.log",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/amazon/ssm/errors.log",
-            "log_group_name": "${AsgSystemLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/amazon/ssm/errors.log",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/wordpress-cache.log",
-            "log_group_name": "${AsgAppLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/wordpress-cache.log",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/apache2/access.log",
-            "log_group_name": "${AsgAppLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/apache2/access.log",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/apache2/error.log",
-            "log_group_name": "${AsgAppLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/apache2/error.log",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/apache2/access-ssl.log",
-            "log_group_name": "${AsgAppLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/apache2/access-ssl.log",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/apache2/error-ssl.log",
-            "log_group_name": "${AsgAppLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/apache2/error-ssl.log",
-            "timezone": "UTC"
-          }
+          { "file_path": "/opt/aws/amazon-cloudwatch-agent/logs/amazon-cloudwatch-agent.log", "log_group_name": "${AsgSystemLogGroup}", "log_stream_name": "{instance_id}-/opt/aws/amazon-cloudwatch-agent/logs/amazon-cloudwatch-agent.log", "timezone": "UTC" },
+          { "file_path": "/var/log/dpkg.log", "log_group_name": "${AsgSystemLogGroup}", "log_stream_name": "{instance_id}-/var/log/dpkg.log", "timezone": "UTC" },
+          { "file_path": "/var/log/apt/history.log", "log_group_name": "${AsgSystemLogGroup}", "log_stream_name": "{instance_id}-/var/log/apt/history.log", "timezone": "UTC" },
+          { "file_path": "/var/log/cloud-init.log", "log_group_name": "${AsgSystemLogGroup}", "log_stream_name": "{instance_id}-/var/log/cloud-init.log", "timezone": "UTC" },
+          { "file_path": "/var/log/cloud-init-output.log", "log_group_name": "${AsgSystemLogGroup}", "log_stream_name": "{instance_id}-/var/log/cloud-init-output.log", "timezone": "UTC" },
+          { "file_path": "/var/log/auth.log", "log_group_name": "${AsgSystemLogGroup}", "log_stream_name": "{instance_id}-/var/log/auth.log", "timezone": "UTC" },
+          { "file_path": "/var/log/syslog", "log_group_name": "${AsgSystemLogGroup}", "log_stream_name": "{instance_id}-/var/log/syslog", "timezone": "UTC" },
+          { "file_path": "/var/log/amazon/ssm/amazon-ssm-agent.log", "log_group_name": "${AsgSystemLogGroup}", "log_stream_name": "{instance_id}-/var/log/amazon/ssm/amazon-ssm-agent.log", "timezone": "UTC" },
+          { "file_path": "/var/log/amazon/ssm/errors.log", "log_group_name": "${AsgSystemLogGroup}", "log_stream_name": "{instance_id}-/var/log/amazon/ssm/errors.log", "timezone": "UTC" },
+          { "file_path": "/var/log/wordpress-cache.log", "log_group_name": "${AsgAppLogGroup}", "log_stream_name": "{instance_id}-/var/log/wordpress-cache.log", "timezone": "UTC" },
+          { "file_path": "/var/log/apache2/access.log", "log_group_name": "${AsgAppLogGroup}", "log_stream_name": "{instance_id}-/var/log/apache2/access.log", "timezone": "UTC" },
+          { "file_path": "/var/log/apache2/error.log", "log_group_name": "${AsgAppLogGroup}", "log_stream_name": "{instance_id}-/var/log/apache2/error.log", "timezone": "UTC" },
+          { "file_path": "/var/log/apache2/access-ssl.log", "log_group_name": "${AsgAppLogGroup}", "log_stream_name": "{instance_id}-/var/log/apache2/access-ssl.log", "timezone": "UTC" },
+          { "file_path": "/var/log/apache2/error-ssl.log", "log_group_name": "${AsgAppLogGroup}", "log_stream_name": "{instance_id}-/var/log/apache2/error-ssl.log", "timezone": "UTC" }
         ]
       }
     },
@@ -128,7 +68,7 @@ EOF
 systemctl enable amazon-cloudwatch-agent
 systemctl start amazon-cloudwatch-agent
 
-/root/check-secrets.py ${AWS::Region} ${SecretArn}
+/root/check-secrets.py ${AWS::Region} ${SecretArn} || fail "check-secrets.py could not generate the WordPress salts"
 
 # /opt/oe/patterns holds the instance, app and DB credentials; only root reads it
 # (this script and the connect-to-db helper), so create everything root-only
@@ -140,6 +80,7 @@ aws ssm get-parameter \
     --with-decryption \
     --query Parameter.Value \
 | jq -r . > /opt/oe/patterns/instance.json
+need_keys /opt/oe/patterns/instance.json access_key_id secret_access_key smtp_password
 
 ACCESS_KEY_ID=$(cat /opt/oe/patterns/instance.json | jq -r .access_key_id)
 SECRET_ACCESS_KEY=$(cat /opt/oe/patterns/instance.json | jq -r .secret_access_key)
@@ -157,6 +98,8 @@ aws ssm get-parameter \
     --with-decryption \
     --query Parameter.Value \
 | jq -r . > /opt/oe/patterns/wordpress/secret.json
+need_keys /opt/oe/patterns/wordpress/secret.json AUTH_KEY SECURE_AUTH_KEY LOGGED_IN_KEY NONCE_KEY \
+    AUTH_SALT SECURE_AUTH_SALT LOGGED_IN_SALT NONCE_SALT
 
 DB_SECRET_ARN="${DbSecretArn}"
 echo $DB_SECRET_ARN > /opt/oe/patterns/wordpress/db-secret-arn.txt
@@ -169,6 +112,7 @@ aws ssm get-parameter \
     --with-decryption \
     --query Parameter.Value \
 | jq -r . > /opt/oe/patterns/wordpress/db-secret.json
+need_keys /opt/oe/patterns/wordpress/db-secret.json username password
 
 # database values
 jq -n --arg host "${DbCluster.Endpoint.Address}" --arg port "${DbCluster.Endpoint.Port}" \
@@ -181,10 +125,15 @@ umask 022
 mkdir /mnt/efs
 echo "${AppEfs}:/ /mnt/efs efs _netdev 0 0" >> /etc/fstab
 mount -a
+# retry for up to 5 minutes: a new mount target's DNS name can lag its creation
+for i in $(seq 30); do mountpoint -q /mnt/efs && break; sleep 10; mount /mnt/efs; done
+# the WordPress files live on EFS: without the mount they would be on this
+# instance's root volume, not shared, and lost with the instance
+mountpoint -q /mnt/efs || fail "EFS ${AppEfs} is not mounted on /mnt/efs"
 
 # initialize wordpress copy
 if [ ! -f /mnt/efs/wordpress/wp-config.php ]; then
-  cp -a /root/wordpress /mnt/efs
+  cp -a /root/wordpress /mnt/efs || fail "copying the WordPress files to EFS failed"
   echo "Initial WordPress files copied..."
 fi
 rm -f /var/www/wordpress
@@ -209,7 +158,9 @@ NONCE_SALT=$(jq -r '.NONCE_SALT' /opt/oe/patterns/wordpress/secret.json)
 CUSTOM_CONFIG="// no custom config defined"
 if [[ "${CustomWpConfigParameterArn}" != "" ]]; then
     CUSTOM_CONFIG_TITLE="// custom config fetched from ${CustomWpConfigParameterArn}"
-    CUSTOM_CONFIG_VALUE=$(aws ssm get-parameter --name "${CustomWpConfigParameterArn}" --with-decryption --output text --query Parameter.Value)
+    # on failure the block below would be emptied in the shared wp-config.php
+    CUSTOM_CONFIG_VALUE=$(aws ssm get-parameter --name "${CustomWpConfigParameterArn}" --with-decryption --output text --query Parameter.Value) \
+        || fail "could not read the custom wp-config.php parameter ${CustomWpConfigParameterArn}"
     CUSTOM_CONFIG=$(printf "%s\n\n%s" "$CUSTOM_CONFIG_TITLE" "$CUSTOM_CONFIG_VALUE")
 fi
 
@@ -224,52 +175,19 @@ else
   cat <<EOF > "$WP_CONFIG_FILE"
 <?php
 /**
- * The base configuration for WordPress
- *
- * IMPORTANT: This file is automatically regenerated at first instance boot.
- *
- * This file contains the following configurations:
- *
- * * Database settings
- * * Secret keys
- * * Database table prefix
- * * ABSPATH
- *
- * @link https://developer.wordpress.org/advanced-administration/wordpress/wp-config/
- *
- * @package WordPress
+ * WordPress base configuration, written by the OE pattern at the stack's first
+ * instance boot. See
+ * https://developer.wordpress.org/advanced-administration/wordpress/wp-config/
  */
 
-// ** Database settings ** //
-/** The name of the database for WordPress */
 define( 'DB_NAME', 'wordpress' );
-
-/** Database username */
 define( 'DB_USER', '$DB_USER' );
-
-/** Database password */
 define( 'DB_PASSWORD', '$DB_PASSWORD' );
-
-/** Database hostname */
 define( 'DB_HOST', '$DB_HOST' );
-
-/** Database charset to use in creating database tables. */
 define( 'DB_CHARSET', 'utf8' );
-
-/** The database collate type. Don't change this if in doubt. */
 define( 'DB_COLLATE', '' );
 
-/**#@+
- * Authentication unique keys and salts.
- *
- * Change these to different unique phrases! You can generate these using
- * the {@link https://api.wordpress.org/secret-key/1.1/salt/ WordPress.org secret-key service}.
- *
- * You can change these at any point in time to invalidate all existing cookies.
- * This will force all users to have to log in again.
- *
- * @since 2.6.0
- */
+// Authentication unique keys and salts. Changing them logs every user out.
 define( 'AUTH_KEY',         '$AUTH_KEY' );
 define( 'SECURE_AUTH_KEY',  '$SECURE_AUTH_KEY' );
 define( 'LOGGED_IN_KEY',    '$LOGGED_IN_KEY' );
@@ -279,14 +197,6 @@ define( 'SECURE_AUTH_SALT', '$SECURE_AUTH_SALT' );
 define( 'LOGGED_IN_SALT',   '$LOGGED_IN_SALT' );
 define( 'NONCE_SALT',       '$NONCE_SALT' );
 
-/**#@-*/
-
-/**
- * WordPress database table prefix.
- *
- * You can have multiple installations in one database if you give each
- * a unique prefix. Only numbers, letters, and underscores please!
- */
 \$table_prefix = 'wp_';
 
 /* START: OE PATTERN CUSTOM CONFIG FROM PARAMETER STORE */

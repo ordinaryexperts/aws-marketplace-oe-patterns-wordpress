@@ -24,7 +24,7 @@ deploy: build
 	--require-approval never \
 	--parameters AlbCertificateArn=arn:aws:acm:us-east-1:992593896645:certificate/943928d7-bfce-469c-b1bf-11561024580e \
 	--parameters AlbIngressCidr=0.0.0.0/0 \
-	--parameters AsgAmiIdv321=ami-06b13ab0071e42864 \
+	--parameters AsgAmiIdv321=ami-0237286fca0f745e8 \
 	--parameters AsgDesiredCapacity=1 \
 	--parameters AsgKeyName=oe-patterns-dev-dylan-us-east-1 \
 	--parameters AsgMaxSize=2 \
@@ -36,6 +36,9 @@ deploy: build
 	--parameters EnableSftp="true" \
 	--parameters SesCreateDomainIdentity="false" \
 	--parameters SftpIngressCidr=0.0.0.0/0
+
+test-unit: build
+	docker compose run -w /code/cdk --rm devenv python3 -m pytest -v tests/unit
 
 # Run the playwright smoke test against the deployed dev stack.
 # Override BASE_URL=... to test a different stack.

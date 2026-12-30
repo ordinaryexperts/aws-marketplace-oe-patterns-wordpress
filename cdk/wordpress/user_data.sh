@@ -145,12 +145,6 @@ ACCESS_KEY_ID=$(cat /opt/oe/patterns/instance.json | jq -r .access_key_id)
 SECRET_ACCESS_KEY=$(cat /opt/oe/patterns/instance.json | jq -r .secret_access_key)
 SMTP_PASSWORD=$(cat /opt/oe/patterns/instance.json | jq -r .smtp_password)
 
-aws ssm get-parameter \
-    --name "/aws/reference/secretsmanager/${InstanceSecretName}" \
-    --with-decryption \
-    --query Parameter.Value \
-| jq -r . > /opt/oe/patterns/instance.json
-
 # secretsmanager
 SECRET_ARN="${SecretArn}"
 echo $SECRET_ARN > /opt/oe/patterns/wordpress/secret-arn.txt
@@ -334,24 +328,6 @@ chown www-data:www-data /mnt/efs/wordpress/wp-config.php
 chmod 640 /mnt/efs/wordpress/wp-config.php
 grep -qxF 'umask 0002' /etc/apache2/envvars || echo 'umask 0002' >> /etc/apache2/envvars
 
-# db connect helper
-cat <<'EOF' > /usr/local/bin/connect-to-db
-#!/usr/bin/env bash
-
-host=`jq -r '.host' /opt/oe/patterns/wordpress/db.json`
-port=`jq -r '.port' /opt/oe/patterns/wordpress/db.json`
-username=`jq -r '.username' /opt/oe/patterns/wordpress/db-secret.json`
-password=`jq -r '.password' /opt/oe/patterns/wordpress/db-secret.json`
-
-# Pass the credentials in a private option file, not on the command line,
-# where every local user could read the password in ps.
-cnf=$(mktemp)
-trap 'rm -f "$cnf"' EXIT
-printf '[client]\nuser=%s\npassword="%s"\nhost=%s\nport=%s\n' "$username" "$password" "$host" "$port" > "$cnf"
-mysql --defaults-extra-file="$cnf" wordpress
-EOF
-chmod 755 /usr/local/bin/connect-to-db
-
 # apache
 DNS_HOSTNAME_TRUNCATED=$(echo "${DnsHostname}" | cut -c1-64)
 openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
@@ -387,6 +363,11 @@ if ! grep -q "127.0.0.1.*$HOST_ENTRY" /etc/hosts; then
     sed -i "/127.0.0.1/s/$/ $HOST_ENTRY/" /etc/hosts
 fi
 
-systemctl enable apache2 && systemctl start apache2
+# Signal CloudFormation only once the app answers the ALB health check
+# (/elb-check, set up in the AMI) through Apache, PHP, EFS and the database
+# (up to 5 minutes).
+systemctl enable apache2 \
+  && systemctl start apache2 \
+  && curl -skf -o /dev/null --max-time 5 --retry 60 --retry-delay 5 --retry-all-errors https://localhost/elb-check
 
 cfn-signal --exit-code $? --stack ${AWS::StackName} --resource Asg --region ${AWS::Region}

@@ -79,7 +79,9 @@ Runs on each boot:
 4. Mounts EFS, copies the AMI-baked WordPress into EFS on first boot, symlinks `/var/www/wordpress`
 5. Writes / patches `wp-config.php` — including a fenced custom-config block populated from the SSM Parameter referenced by `CustomWpConfigParameterArn`
 6. Configures msmtp (SES), self-signed Apache cert, SFTP user authorized_keys
-7. Starts Apache, signals CloudFormation
+7. Starts Apache and signals CloudFormation once the ALB health check `/elb-check` answers 200 on the instance
+
+The `/elb-check` script (`/var/www/elb-check`, outside the docroot; checks PHP, EFS and the DB without loading WordPress), its Apache conf and `connect-to-db` are baked into the AMI by the packer script. User data is close to EC2's 16 KiB limit (a unit test enforces a budget), so put static files in the AMI, not in `user_data.sh`.
 
 The `CustomWpConfigParameterArn` flow lets users inject PHP into `wp-config.php` via an SSM Secure String. Changes only take effect when `AsgReprovisionString` is bumped (forces ASG instance replacement).
 

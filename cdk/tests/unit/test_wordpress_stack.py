@@ -1,4 +1,5 @@
 import json
+import os
 import re
 
 import aws_cdk as core
@@ -35,8 +36,12 @@ def test_alb_health_check_uses_elb_check_and_requires_200():
     assert props["Port"] == 443
 
 
-def test_user_data_serves_elb_check_outside_wordpress_docroot():
-    script, _ = _user_data_sub(synth())
+PACKER_SCRIPT = os.path.join(os.path.dirname(__file__), "..", "..", "..", "packer", "debian_13_appinstall.sh")
+
+
+def test_ami_serves_elb_check_outside_wordpress_docroot():
+    with open(PACKER_SCRIPT) as f:
+        script = f.read()
     assert "Alias /elb-check /var/www/elb-check/elb-check.php" in script
     assert "a2enconf elb-check" in script
     # the .php file must not be served as a static 200 when PHP isn't loaded
@@ -47,8 +52,8 @@ def test_user_data_serves_elb_check_outside_wordpress_docroot():
     assert ": > /var/www/elb-check/stub/wp-settings.php" in script
     assert "real_connect(" in script
     assert "http_response_code(503);" in script
-    # the endpoint is set up before Apache starts
-    assert script.index("a2enconf elb-check") < script.index("systemctl start apache2")
+    # the endpoint exists before apache2 is enabled at boot
+    assert script.index("a2enconf elb-check") < script.index("systemctl disable apache2")
 
 
 def test_cfn_signal_waits_for_the_health_check():
@@ -76,3 +81,12 @@ def test_user_data_sub_references_are_all_defined():
             continue
         name = ref.split(".")[0]
         assert name.startswith("AWS::") or name in known, ref
+
+
+def test_user_data_fits_the_ec2_16_kib_limit():
+    # EC2 rejects user data over 16384 bytes (the launch template fails with
+    # InvalidUserData.Malformed). Estimate the rendered size with 60 characters
+    # per substitution; develop at 3.2.1 rendered to 16319 bytes on a dev stack.
+    script, _ = _user_data_sub(synth())
+    rendered = re.sub(r"\$\{[^}!]*\}", "x" * 60, script).replace("${!", "${")
+    assert len(rendered.encode()) <= 16384 - 512

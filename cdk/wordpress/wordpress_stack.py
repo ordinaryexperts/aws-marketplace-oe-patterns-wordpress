@@ -34,7 +34,7 @@ else:
         template_version = "CICD"
 
 # Updated each release in Phase 3 (dev AMI) and Phase 6 prereqs (prod AMI).
-AMI_ID = "ami-044b0ca476e692dc8"  # ordinary-experts-patterns-wordpress-3.2.2-20261230-0217 (prod AMI)
+AMI_ID = "ami-0237286fca0f745e8"  # ordinary-experts-patterns-wordpress-3.2.1-20261229-1149 (dev AMI)
 NEXT_RELEASE_PREFIX = "v322"
 
 class WordPressStack(Stack):

@@ -1,8 +1,11 @@
-# Unreleased
+# 3.2.2
 
 * The ALB health check now uses `/elb-check` instead of `/`. On a new stack, `/` answers 302 (to the WordPress installer) until the installer is run, so the target was reported unhealthy (`Target.ResponseCodeMismatch`). `/elb-check` is a small PHP script in the AMI, outside the WordPress docroot (`/var/www/elb-check`), that doesn't load WordPress. It answers 200 when Apache runs PHP, the WordPress files on EFS are readable and the database answers a query, and 503 (or 403 if PHP isn't loaded) otherwise. Its response is only `ok` or `unavailable`. The Host header doesn't matter and no login is needed. The ASG still uses EC2 health checks, so a database outage marks targets unhealthy but doesn't replace instances.
 * Instances signal CloudFormation only after `/elb-check` answers 200 on the instance (up to 5 minutes), not as soon as Apache starts. An instance that can't serve the site now fails its launch or rolling update instead of reporting success.
 * Rebuilt AMI with the `/elb-check` script and its Apache conf. The `connect-to-db` helper is now also part of the AMI instead of being written by the user data, and the user data no longer fetches the instance credentials twice. Together these keep the user data under EC2's 16 KiB limit, which it was within 65 bytes of.
+* The user data now references each stack value that contains the stack name (the log group and secret names) once, and writes the CloudWatch agent's log list one entry per line. It now stays under EC2's 16 KiB limit for stack names up to CloudFormation's 128-character maximum. Before, a long stack name could push it over the limit, and the launch template failed with `InvalidUserData.Malformed`.
+* aws-marketplace-utilities provisioning scripts 1.14.0 -> 1.15.0 (no change to the Debian provisioning steps).
+* Bump versioned AMI parameter to `AsgAmiIdv322`
 
 # 3.2.1
 

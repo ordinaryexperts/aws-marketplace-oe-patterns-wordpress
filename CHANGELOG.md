@@ -7,6 +7,8 @@
 * aws-marketplace-utilities provisioning scripts 1.14.0 -> 1.15.0 (no change to the Debian provisioning steps).
 * Bump versioned AMI parameter to `AsgAmiIdv322`
 
+Upgrading from 3.2.1: the stack update replaces the instances. While the new instance starts, about half of the requests can get a 502 for about 2 minutes (measured on a one-instance stack), because the ALB sends traffic to both instances while neither passes the new health check. Run the update in a quiet period. Posts, uploads and settings are kept: they live in the database and on EFS.
+
 # 3.2.1
 
 * Secret files on the instance are no longer world-readable (applied when instances are replaced, e.g. by bumping `AsgReprovisionString`):

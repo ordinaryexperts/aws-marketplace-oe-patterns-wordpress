@@ -90,3 +90,11 @@ def test_user_data_fits_the_ec2_16_kib_limit():
     script, _ = _user_data_sub(synth())
     rendered = re.sub(r"\$\{[^}!]*\}", "x" * 60, script).replace("${!", "${")
     assert len(rendered.encode()) <= 16384 - 512
+
+
+def test_self_signed_cert_cn_uses_the_truncated_hostname():
+    # a single-quoted -subj would put the literal text $DNS_HOSTNAME_TRUNCATED in the CN
+    script, _ = _user_data_sub(synth())
+    assert re.search(r'DNS_HOSTNAME_TRUNCATED=\$\(echo "[^"]+" \| cut -c1-64\)', script)
+    assert '-subj "/CN=$DNS_HOSTNAME_TRUNCATED"' in script
+    assert "'/CN=$DNS_HOSTNAME_TRUNCATED'" not in script

@@ -34,8 +34,8 @@ else:
         template_version = "CICD"
 
 # Updated each release in Phase 3 (dev AMI) and Phase 6 prereqs (prod AMI).
-AMI_ID = "ami-0237286fca0f745e8"  # ordinary-experts-patterns-wordpress-3.2.1-20261229-1149 (dev AMI)
-NEXT_RELEASE_PREFIX = "v321"
+AMI_ID = "ami-044b0ca476e692dc8"  # ordinary-experts-patterns-wordpress-3.2.2-20261230-0217 (prod AMI)
+NEXT_RELEASE_PREFIX = "v322"
 
 class WordPressStack(Stack):
 
@@ -201,7 +201,7 @@ class WordPressStack(Stack):
         # efs
         efs = Efs(self, "Efs", app_sg=asg.sg, vpc=vpc)
 
-        # /elb-check is served by a small PHP script that user_data.sh writes outside
+        # /elb-check is served by a small PHP script, baked into the AMI, outside
         # the WordPress docroot: 200 when Apache, PHP, EFS and the database work,
         # whether or not the WordPress installer has been run. "/" answers 302
         # (to /wp-admin/install.php) until then, so the target never became healthy.

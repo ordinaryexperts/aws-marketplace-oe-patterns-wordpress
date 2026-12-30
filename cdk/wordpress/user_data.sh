@@ -1,5 +1,14 @@
 #!/bin/bash
 
+# EC2 caps the rendered user data at 16 KiB. CloudFormation substitutes each stack
+# value in full, and the log group and secret names embed the stack name (up to
+# 128 characters), so reference each one once here and use these shell variables.
+SYSTEM_LOG_GROUP="${AsgSystemLogGroup}"
+APP_LOG_GROUP="${AsgAppLogGroup}"
+SECRET_ARN="${SecretArn}"
+CUSTOM_WP_CONFIG_PARAMETER_ARN="${CustomWpConfigParameterArn}"
+DNS_HOSTNAME="${DnsHostname}"
+
 # aws cloudwatch
 cat <<EOF > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
 {
@@ -34,90 +43,20 @@ cat <<EOF > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
     "logs_collected": {
       "files": {
         "collect_list": [
-          {
-            "file_path": "/opt/aws/amazon-cloudwatch-agent/logs/amazon-cloudwatch-agent.log",
-            "log_group_name": "${AsgSystemLogGroup}",
-            "log_stream_name": "{instance_id}-/opt/aws/amazon-cloudwatch-agent/logs/amazon-cloudwatch-agent.log",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/dpkg.log",
-            "log_group_name": "${AsgSystemLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/dpkg.log",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/apt/history.log",
-            "log_group_name": "${AsgSystemLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/apt/history.log",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/cloud-init.log",
-            "log_group_name": "${AsgSystemLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/cloud-init.log",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/cloud-init-output.log",
-            "log_group_name": "${AsgSystemLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/cloud-init-output.log",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/auth.log",
-            "log_group_name": "${AsgSystemLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/auth.log",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/syslog",
-            "log_group_name": "${AsgSystemLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/syslog",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/amazon/ssm/amazon-ssm-agent.log",
-            "log_group_name": "${AsgSystemLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/amazon/ssm/amazon-ssm-agent.log",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/amazon/ssm/errors.log",
-            "log_group_name": "${AsgSystemLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/amazon/ssm/errors.log",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/wordpress-cache.log",
-            "log_group_name": "${AsgAppLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/wordpress-cache.log",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/apache2/access.log",
-            "log_group_name": "${AsgAppLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/apache2/access.log",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/apache2/error.log",
-            "log_group_name": "${AsgAppLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/apache2/error.log",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/apache2/access-ssl.log",
-            "log_group_name": "${AsgAppLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/apache2/access-ssl.log",
-            "timezone": "UTC"
-          },
-          {
-            "file_path": "/var/log/apache2/error-ssl.log",
-            "log_group_name": "${AsgAppLogGroup}",
-            "log_stream_name": "{instance_id}-/var/log/apache2/error-ssl.log",
-            "timezone": "UTC"
-          }
+          {"file_path": "/opt/aws/amazon-cloudwatch-agent/logs/amazon-cloudwatch-agent.log", "log_group_name": "$SYSTEM_LOG_GROUP", "log_stream_name": "{instance_id}-/opt/aws/amazon-cloudwatch-agent/logs/amazon-cloudwatch-agent.log", "timezone": "UTC"},
+          {"file_path": "/var/log/dpkg.log", "log_group_name": "$SYSTEM_LOG_GROUP", "log_stream_name": "{instance_id}-/var/log/dpkg.log", "timezone": "UTC"},
+          {"file_path": "/var/log/apt/history.log", "log_group_name": "$SYSTEM_LOG_GROUP", "log_stream_name": "{instance_id}-/var/log/apt/history.log", "timezone": "UTC"},
+          {"file_path": "/var/log/cloud-init.log", "log_group_name": "$SYSTEM_LOG_GROUP", "log_stream_name": "{instance_id}-/var/log/cloud-init.log", "timezone": "UTC"},
+          {"file_path": "/var/log/cloud-init-output.log", "log_group_name": "$SYSTEM_LOG_GROUP", "log_stream_name": "{instance_id}-/var/log/cloud-init-output.log", "timezone": "UTC"},
+          {"file_path": "/var/log/auth.log", "log_group_name": "$SYSTEM_LOG_GROUP", "log_stream_name": "{instance_id}-/var/log/auth.log", "timezone": "UTC"},
+          {"file_path": "/var/log/syslog", "log_group_name": "$SYSTEM_LOG_GROUP", "log_stream_name": "{instance_id}-/var/log/syslog", "timezone": "UTC"},
+          {"file_path": "/var/log/amazon/ssm/amazon-ssm-agent.log", "log_group_name": "$SYSTEM_LOG_GROUP", "log_stream_name": "{instance_id}-/var/log/amazon/ssm/amazon-ssm-agent.log", "timezone": "UTC"},
+          {"file_path": "/var/log/amazon/ssm/errors.log", "log_group_name": "$SYSTEM_LOG_GROUP", "log_stream_name": "{instance_id}-/var/log/amazon/ssm/errors.log", "timezone": "UTC"},
+          {"file_path": "/var/log/wordpress-cache.log", "log_group_name": "$APP_LOG_GROUP", "log_stream_name": "{instance_id}-/var/log/wordpress-cache.log", "timezone": "UTC"},
+          {"file_path": "/var/log/apache2/access.log", "log_group_name": "$APP_LOG_GROUP", "log_stream_name": "{instance_id}-/var/log/apache2/access.log", "timezone": "UTC"},
+          {"file_path": "/var/log/apache2/error.log", "log_group_name": "$APP_LOG_GROUP", "log_stream_name": "{instance_id}-/var/log/apache2/error.log", "timezone": "UTC"},
+          {"file_path": "/var/log/apache2/access-ssl.log", "log_group_name": "$APP_LOG_GROUP", "log_stream_name": "{instance_id}-/var/log/apache2/access-ssl.log", "timezone": "UTC"},
+          {"file_path": "/var/log/apache2/error-ssl.log", "log_group_name": "$APP_LOG_GROUP", "log_stream_name": "{instance_id}-/var/log/apache2/error-ssl.log", "timezone": "UTC"}
         ]
       }
     },
@@ -128,7 +67,7 @@ EOF
 systemctl enable amazon-cloudwatch-agent
 systemctl start amazon-cloudwatch-agent
 
-/root/check-secrets.py ${AWS::Region} ${SecretArn}
+/root/check-secrets.py ${AWS::Region} "$SECRET_ARN"
 
 # /opt/oe/patterns holds the instance, app and DB credentials; only root reads it
 # (this script and the connect-to-db helper), so create everything root-only
@@ -146,7 +85,6 @@ SECRET_ACCESS_KEY=$(cat /opt/oe/patterns/instance.json | jq -r .secret_access_ke
 SMTP_PASSWORD=$(cat /opt/oe/patterns/instance.json | jq -r .smtp_password)
 
 # secretsmanager
-SECRET_ARN="${SecretArn}"
 echo $SECRET_ARN > /opt/oe/patterns/wordpress/secret-arn.txt
 
 SECRET_NAME=$(aws secretsmanager list-secrets --query "SecretList[?ARN=='$SECRET_ARN'].Name" --output text)
@@ -207,9 +145,9 @@ NONCE_SALT=$(jq -r '.NONCE_SALT' /opt/oe/patterns/wordpress/secret.json)
 
 # custom config
 CUSTOM_CONFIG="// no custom config defined"
-if [[ "${CustomWpConfigParameterArn}" != "" ]]; then
-    CUSTOM_CONFIG_TITLE="// custom config fetched from ${CustomWpConfigParameterArn}"
-    CUSTOM_CONFIG_VALUE=$(aws ssm get-parameter --name "${CustomWpConfigParameterArn}" --with-decryption --output text --query Parameter.Value)
+if [[ "$CUSTOM_WP_CONFIG_PARAMETER_ARN" != "" ]]; then
+    CUSTOM_CONFIG_TITLE="// custom config fetched from $CUSTOM_WP_CONFIG_PARAMETER_ARN"
+    CUSTOM_CONFIG_VALUE=$(aws ssm get-parameter --name "$CUSTOM_WP_CONFIG_PARAMETER_ARN" --with-decryption --output text --query Parameter.Value)
     CUSTOM_CONFIG=$(printf "%s\n\n%s" "$CUSTOM_CONFIG_TITLE" "$CUSTOM_CONFIG_VALUE")
 fi
 
@@ -329,7 +267,7 @@ chmod 640 /mnt/efs/wordpress/wp-config.php
 grep -qxF 'umask 0002' /etc/apache2/envvars || echo 'umask 0002' >> /etc/apache2/envvars
 
 # apache
-DNS_HOSTNAME_TRUNCATED=$(echo "${DnsHostname}" | cut -c1-64)
+DNS_HOSTNAME_TRUNCATED=$(echo "$DNS_HOSTNAME" | cut -c1-64)
 openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
   -keyout /etc/ssl/private/apache-selfsigned.key \
   -out /etc/ssl/certs/apache-selfsigned.crt \
@@ -358,7 +296,7 @@ from no-reply@${HostedZoneName}
 EOF
 umask 022
 
-HOST_ENTRY="${DnsHostname}"
+HOST_ENTRY="$DNS_HOSTNAME"
 if ! grep -q "127.0.0.1.*$HOST_ENTRY" /etc/hosts; then
     sed -i "/127.0.0.1/s/$/ $HOST_ENTRY/" /etc/hosts
 fi

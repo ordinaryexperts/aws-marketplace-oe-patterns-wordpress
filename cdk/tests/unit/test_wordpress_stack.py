@@ -83,10 +83,47 @@ def test_user_data_sub_references_are_all_defined():
         assert name.startswith("AWS::") or name in known, ref
 
 
-def test_user_data_fits_the_ec2_16_kib_limit():
+# Longest values the user data substitutions can render to on a stack named with
+# CloudFormation's 128-character maximum. Generated names embed the stack name:
+# log groups are <stack>-<logical id>-<12 chars>, the secrets <stack>/<path>-<6 chars>.
+STACK_NAME_MAX = 128
+SECRET_ARN_PREFIX = "arn:aws:secretsmanager:ap-southeast-4:123456789012:secret:"
+WORST_CASE_LENGTHS = {
+    "AWS::StackName": STACK_NAME_MAX,
+    "AWS::Region": len("ap-southeast-4"),
+    "AsgAppLogGroup": STACK_NAME_MAX + len("-AsgAppLogGroup-") + 12,
+    "AsgSystemLogGroup": STACK_NAME_MAX + len("-AsgSystemLogGroup-") + 12,
+    "InstanceSecretName": STACK_NAME_MAX + len("/instance/credentials"),
+    "SecretArn": len(SECRET_ARN_PREFIX) + STACK_NAME_MAX + len("/wordpress/secret-") + 6,
+    "DbSecretArn": len(SECRET_ARN_PREFIX) + STACK_NAME_MAX + len("/db/secret-") + 6,
+    # the generated cluster identifier is at most 63 characters
+    "DbCluster.Endpoint.Address": 63 + len(".cluster-abcdefghijkl.ap-southeast-4.rds.amazonaws.com"),
+    "DbCluster.Endpoint.Port": 5,
+    "AppEfs": len("fs-0123456789abcdef0"),
+    "CustomWpConfigParameterArn": 128,
+    "DnsHostname": 128,
+}
+OTHER_SUBSTITUTION_LENGTH = 64
+
+
+def test_user_data_fits_the_ec2_16_kib_limit_with_a_long_stack_name():
     # EC2 rejects user data over 16384 bytes (the launch template fails with
-    # InvalidUserData.Malformed). Estimate the rendered size with 60 characters
-    # per substitution; develop at 3.2.1 rendered to 16319 bytes on a dev stack.
+    # InvalidUserData.Malformed). Each ${...} renders in full, so a value that
+    # embeds the stack name costs up to ~160 bytes per reference: reference
+    # those once in user_data.sh and use shell variables.
     script, _ = _user_data_sub(synth())
-    rendered = re.sub(r"\$\{[^}!]*\}", "x" * 60, script).replace("${!", "${")
+    rendered = re.sub(
+        r"\$\{([^}!]*)\}",
+        lambda m: "x" * WORST_CASE_LENGTHS.get(m.group(1), OTHER_SUBSTITUTION_LENGTH),
+        script,
+    ).replace("${!", "${")
     assert len(rendered.encode()) <= 16384 - 512
+
+
+def test_user_data_references_each_stack_named_value_once():
+    script, _ = _user_data_sub(synth())
+    for name in ("AsgAppLogGroup", "AsgSystemLogGroup", "SecretArn", "DbSecretArn",
+                 "InstanceSecretName", "CustomWpConfigParameterArn", "DnsHostname"):
+        # cdk-common's own prelude references each log group once as well
+        limit = 2 if name.endswith("LogGroup") else 1
+        assert script.count("${" + name + "}") <= limit, name

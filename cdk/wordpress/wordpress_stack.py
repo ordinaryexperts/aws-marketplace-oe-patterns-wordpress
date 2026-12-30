@@ -34,8 +34,8 @@ else:
         template_version = "CICD"
 
 # Updated each release in Phase 3 (dev AMI) and Phase 6 prereqs (prod AMI).
-AMI_ID="ami-05e588e580b3be2d3" # ordinary-experts-patterns-wordpress-3.2.1-20261227-0600 (prod AMI)
-NEXT_RELEASE_PREFIX = "v321"
+AMI_ID = "ami-044b0ca476e692dc8"  # ordinary-experts-patterns-wordpress-3.2.2-20261230-0217 (prod AMI)
+NEXT_RELEASE_PREFIX = "v322"
 
 class WordPressStack(Stack):
 
@@ -201,7 +201,12 @@ class WordPressStack(Stack):
         # efs
         efs = Efs(self, "Efs", app_sg=asg.sg, vpc=vpc)
 
-        alb = Alb(self, "Alb", asg=asg, vpc=vpc)
+        # /elb-check is served by a small PHP script, baked into the AMI, outside
+        # the WordPress docroot: 200 when Apache, PHP, EFS and the database work,
+        # whether or not the WordPress installer has been run. "/" answers 302
+        # (to /wp-admin/install.php) until then, so the target never became healthy.
+        alb = Alb(self, "Alb", asg=asg, vpc=vpc, health_check_path="/elb-check")
+        alb.target_group.matcher = aws_elasticloadbalancingv2.CfnTargetGroup.MatcherProperty(http_code="200")
         dns.add_alb(alb)
 
         nlb_sg = aws_ec2.CfnSecurityGroup(

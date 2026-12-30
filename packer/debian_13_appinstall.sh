@@ -6,7 +6,7 @@
 set -eux
 
 # aws-marketplace-utilities release with the shared pre/postinstall scripts
-SCRIPT_VERSION=1.14.0
+SCRIPT_VERSION=1.15.0
 SCRIPT_PREINSTALL=debian_13_preinstall.sh
 SCRIPT_POSTINSTALL=debian_13_postinstall.sh
 
@@ -239,6 +239,111 @@ usermod -aG www-data wordpress
 mkdir /home/wordpress/.ssh
 chmod 700 /home/wordpress/.ssh
 chown wordpress:wordpress /home/wordpress/.ssh
+
+# ALB health check endpoint (/elb-check, the target group's HealthCheckPath).
+# "/" can't be used: on a site whose installer hasn't been run WordPress answers
+# it with a 302 to /wp-admin/install.php, and it only tells whether WordPress
+# renders a page, not why it can't.
+# The stack's user data waits for it before signalling CloudFormation.
+# This script lives outside the WordPress docroot and doesn't load WordPress:
+# it answers 200 only when Apache runs PHP, the WordPress files on EFS are
+# readable and the database in wp-config.php answers a query, else 503.
+mkdir -p /var/www/elb-check/stub
+cat <<'EOF' > /var/www/elb-check/elb-check.php
+<?php
+// ALB target group health check, served at /elb-check (see the pattern's
+// packer/debian_13_appinstall.sh). The response is only "ok" or "unavailable".
+header('Content-Type: text/plain');
+header('Cache-Control: no-store');
+
+function oe_unavailable() {
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+    http_response_code(503);
+    echo "unavailable\n";
+    exit;
+}
+
+$wp_dir = '/var/www/wordpress';
+if (!is_readable($wp_dir . '/wp-config.php') || !is_readable($wp_dir . '/wp-includes/version.php')) {
+    oe_unavailable();
+}
+
+// wp-config.php ends with require_once ABSPATH . 'wp-settings.php'. Point
+// ABSPATH at an empty stub so only its settings (DB_*) are read and WordPress
+// (plugins, themes, the installer and its redirects) never runs.
+define('ABSPATH', __DIR__ . '/stub/');
+ob_start();
+try {
+    require $wp_dir . '/wp-config.php';
+} catch (Throwable $e) {
+    oe_unavailable();
+}
+ob_end_clean();
+if (!defined('DB_HOST') || !defined('DB_USER') || !defined('DB_PASSWORD') || !defined('DB_NAME')) {
+    oe_unavailable();
+}
+
+$host = DB_HOST;
+$port = 3306;
+if (preg_match('/^(.+):(\d+)$/', $host, $m)) {
+    $host = $m[1];
+    $port = (int) $m[2];
+}
+mysqli_report(MYSQLI_REPORT_OFF);
+$db = mysqli_init();
+$db->options(MYSQLI_OPT_CONNECT_TIMEOUT, 3);
+$db->options(MYSQLI_OPT_READ_TIMEOUT, 3);
+$flags = defined('MYSQL_CLIENT_FLAGS') ? MYSQL_CLIENT_FLAGS : 0;
+if (!@$db->real_connect($host, DB_USER, DB_PASSWORD, DB_NAME, $port, null, $flags)) {
+    oe_unavailable();
+}
+$result = $db->query('SELECT 1');
+$db->close();
+if ($result === false) {
+    oe_unavailable();
+}
+echo "ok\n";
+EOF
+: > /var/www/elb-check/stub/wp-settings.php
+chown -R root:root /var/www/elb-check
+chmod 755 /var/www/elb-check /var/www/elb-check/stub
+chmod 644 /var/www/elb-check/elb-check.php /var/www/elb-check/stub/wp-settings.php
+# Without mod_php Apache would send the .php file as a static 200, so the
+# location is denied (403, unhealthy) unless PHP is loaded.
+cat <<'EOF' > /etc/apache2/conf-available/elb-check.conf
+Alias /elb-check /var/www/elb-check/elb-check.php
+<Directory /var/www/elb-check>
+    Options None
+    AllowOverride None
+    <IfModule php_module>
+        Require all granted
+    </IfModule>
+    <IfModule !php_module>
+        Require all denied
+    </IfModule>
+</Directory>
+EOF
+a2enconf elb-check
+
+# db connect helper (run with sudo: the credentials under /opt/oe/patterns are root-only)
+cat <<'EOF' > /usr/local/bin/connect-to-db
+#!/usr/bin/env bash
+
+host=`jq -r '.host' /opt/oe/patterns/wordpress/db.json`
+port=`jq -r '.port' /opt/oe/patterns/wordpress/db.json`
+username=`jq -r '.username' /opt/oe/patterns/wordpress/db-secret.json`
+password=`jq -r '.password' /opt/oe/patterns/wordpress/db-secret.json`
+
+# Pass the credentials in a private option file, not on the command line,
+# where every local user could read the password in ps.
+cnf=$(mktemp)
+trap 'rm -f "$cnf"' EXIT
+printf '[client]\nuser=%s\npassword="%s"\nhost=%s\nport=%s\n' "$username" "$password" "$host" "$port" > "$cnf"
+mysql --defaults-extra-file="$cnf" wordpress
+EOF
+chmod 755 /usr/local/bin/connect-to-db
 
 a2ensite wordpress
 

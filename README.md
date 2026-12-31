@@ -8,6 +8,10 @@ WordPress on AWS by FOSSonCloud is an open-source AWS CloudFormation template + 
 
 * [WordPress](https://wordpress.org/) is open source software you can use to create a beautiful website, blog, or app.
 
+## Deploy with an AI agent
+
+AI coding agents (Claude Code, Codex, Kiro, Cursor and others) can deploy this stack for you. Point your agent at the [deploy guide](https://fossoncloud.com/deploy/wordpress/) ([Markdown](https://fossoncloud.com/deploy/wordpress/index.md)), or install the [FOSSonCloud agent skill](https://github.com/ordinaryexperts/fossoncloud-agent-skills) and ask: "Install WordPress on AWS". The only step you do yourself is subscribing on AWS Marketplace.
+
 ## Product Setup
 
 For this pattern to work, you must first:
@@ -16,6 +20,20 @@ For this pattern to work, you must first:
 1. Have an AWS Certificate Manager certificate provisioned for the desired hostname
 
 After that you can just launch the CloudFormation stack and fill out the required parameters.
+
+## First Login
+
+The stack installs WordPress for you, so the WordPress install wizard is never shown and nobody else can claim a new site before you log in.
+
+1. Open the `DnsSiteUrlOutput` link from the stack outputs and add `/wp-admin` (for example `https://www.example.com/wp-admin`).
+1. Log in with the username and password stored in the stack's WordPress secret in AWS Secrets Manager: the `username` (`admin`) and `password` keys of the secret named `<stack name>/wordpress/secret`, or of the secret you passed in the `WordPressArn` parameter. In the Secrets Manager console, open the secret and choose "Retrieve secret value".
+1. Change these right away:
+   * Users > Profile: your email address and, if you like, a new password. The admin email starts as `admin@<DnsRoute53HostedZoneName>`.
+   * Settings > General: the Site Title (starts as "WordPress") and the Administration Email Address (also `admin@<DnsRoute53HostedZoneName>`).
+
+Changing the password in WordPress does not update the secret, and the stack never resets it: replacing instances, updating the stack or changing `AsgReprovisionString` leaves an installed site, its users and passwords as they are. The secret only holds the password the site was installed with.
+
+If you created the secret yourself and passed it as `WordPressArn` without a `password` key, the instance generates one, installs WordPress with it and stores it in the secret.
 
 ## Technical Details
 

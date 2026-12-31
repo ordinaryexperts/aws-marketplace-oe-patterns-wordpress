@@ -271,7 +271,7 @@ DNS_HOSTNAME_TRUNCATED=$(echo "$DNS_HOSTNAME" | cut -c1-64)
 openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
   -keyout /etc/ssl/private/apache-selfsigned.key \
   -out /etc/ssl/certs/apache-selfsigned.crt \
-  -subj '/CN=$DNS_HOSTNAME_TRUNCATED'
+  -subj "/CN=$DNS_HOSTNAME_TRUNCATED"
 cp /etc/ssl/certs/apache-selfsigned.crt /usr/local/share/ca-certificates/
 update-ca-certificates
 
@@ -301,10 +301,11 @@ if ! grep -q "127.0.0.1.*$HOST_ENTRY" /etc/hosts; then
     sed -i "/127.0.0.1/s/$/ $HOST_ENTRY/" /etc/hosts
 fi
 
-# Signal CloudFormation only once the app answers the ALB health check
-# (/elb-check, set up in the AMI) through Apache, PHP, EFS and the database
-# (up to 5 minutes).
-systemctl enable apache2 \
+# Install WordPress (admin from the WordPress secret; a no-op once installed)
+# before Apache starts, so the public installer is never offered. Signal once
+# /elb-check (AMI) answers 200 through Apache, PHP, EFS and the DB (up to 5 min).
+/root/install-wordpress.py ${AWS::Region} "$SECRET_ARN" "https://$DNS_HOSTNAME" "admin@${HostedZoneName}" \
+  && systemctl enable apache2 \
   && systemctl start apache2 \
   && curl -skf -o /dev/null --max-time 5 --retry 60 --retry-delay 5 --retry-all-errors https://localhost/elb-check
 

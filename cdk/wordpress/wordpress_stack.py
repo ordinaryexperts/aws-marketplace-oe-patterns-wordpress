@@ -34,8 +34,8 @@ else:
         template_version = "CICD"
 
 # Updated each release in Phase 3 (dev AMI) and Phase 6 prereqs (prod AMI).
-AMI_ID = "ami-044b0ca476e692dc8"  # ordinary-experts-patterns-wordpress-3.2.2-20261230-0217 (prod AMI)
-NEXT_RELEASE_PREFIX = "v322"
+AMI_ID = "ami-08d47f2c30d9c5163"  # ordinary-experts-patterns-wordpress-3.3.0-20261231-0540 (prod AMI)
+NEXT_RELEASE_PREFIX = "v330"
 
 class WordPressStack(Stack):
 
@@ -297,7 +297,7 @@ class WordPressStack(Stack):
             self,
             "FirstUseInstructions",
             description="Instructions for getting started",
-            value="Click on the DnsSiteUrlOutput link and follow the instructions for installing the WordPress site."
+            value="WordPress is installed for you. Log in at the DnsSiteUrlOutput link + /wp-admin with the username and password in the WordPress secret in Secrets Manager (WordPressArn parameter, or <stack name>/wordpress/secret), then set your own email address under Users > Profile and Settings > General."
         )
 
         CfnOutput(

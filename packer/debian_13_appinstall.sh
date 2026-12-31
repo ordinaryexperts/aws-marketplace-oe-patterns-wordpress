@@ -6,7 +6,7 @@
 set -eux
 
 # aws-marketplace-utilities release with the shared pre/postinstall scripts
-SCRIPT_VERSION=1.15.0
+SCRIPT_VERSION=1.16.0
 SCRIPT_PREINSTALL=debian_13_preinstall.sh
 SCRIPT_POSTINSTALL=debian_13_postinstall.sh
 
@@ -84,10 +84,11 @@ rm -rf /root/wordpress/wp-content/themes/twentytwentyfour
 mkdir -p /root/wordpress/wp-content/upgrade
 chown -R www-data:www-data /root/wordpress
 
-# wp-cli
-curl https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o /tmp/wp-cli.phar
+# wp-cli (/root/install-wordpress.py runs `wp core install` with it at first boot)
+curl -fsSL https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o /tmp/wp-cli.phar
 chmod 755 /tmp/wp-cli.phar
 mv /tmp/wp-cli.phar /usr/local/bin/wp
+wp --allow-root --version
 
 apt-get -y install python3-boto3
 cat <<EOF > /root/check-secrets.py
@@ -109,12 +110,8 @@ response = client.get_secret_value(
 current_secret = json.loads(response["SecretString"])
 needs_update = False
 
-if 'password' in current_secret:
-    needs_update = True
-    del current_secret['password']
-if 'username' in current_secret:
-    needs_update = True
-    del current_secret['username']
+# "username"/"password" are the WordPress administrator, used by
+# /root/install-wordpress.py at first boot: keep them.
 NEEDED_SECRETS_WITH_SIMILAR_REQUIREMENTS = [
     "AUTH_KEY",
     "SECURE_AUTH_KEY",
@@ -141,6 +138,13 @@ else:
 EOF
 chown root:root /root/check-secrets.py
 chmod 744 /root/check-secrets.py
+
+# First-boot install (wp core install with the admin credentials from the
+# stack's WordPress secret), run by the user data before Apache starts so the
+# public installer (/wp-admin/install.php) is never offered. Uploaded by the
+# file provisioner in packer/ami.json.
+install -o root -g root -m 700 /tmp/install-wordpress.py /root/install-wordpress.py
+rm /tmp/install-wordpress.py
 
 cat <<EOF > /etc/apache2/sites-available/wordpress.conf
 LogFormat "{\"time\":\"%{%Y-%m-%d}tT%{%T}t.%{msec_frac}tZ\", \"process\":\"%D\", \"filename\":\"%f\", \"remoteIP\":\"%a\", \"host\":\"%V\", \"request\":\"%U\", \"query\":\"%q\", \"method\":\"%m\", \"status\":\"%>s\", \"userAgent\":\"%{User-agent}i\", \"referer\":\"%{Referer}i\"}" cloudwatch

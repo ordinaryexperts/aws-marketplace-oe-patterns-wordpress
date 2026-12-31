@@ -12,6 +12,7 @@
 * Fix the self-signed certificate Apache uses between the load balancer and the instance: its CN was the literal text `$DNS_HOSTNAME_TRUNCATED` instead of the site's hostname (first 64 characters).
 * Upgrade oe-patterns-cdk-common 4.11.0 -> 4.12.0. Deleting the stack now schedules the `<stack name>/instance/credentials` secret (SES SMTP credentials) for deletion with a 7-day recovery window; before, it was left behind. To keep it, restore it within 7 days with `aws secretsmanager restore-secret --secret-id <stack name>/instance/credentials`. Stack updates never delete it. No other resource changes.
 * aws-marketplace-utilities provisioning scripts 1.15.0 -> 1.16.0: the AMI no longer contains qemu (`qemu-utils` and the `cloud-image-utils` / `cloud-utils` / `cloud-initramfs-growroot` packages that pulled it in). Root volume growth still works through cloud-init.
+* devenv image 2.8.7 -> 2.8.9 (build and publish tooling only; no change to the deployed stack)
 * README: a section on deploying the stack with an AI agent.
 * Bump versioned AMI parameter to `AsgAmiIdv330`
 

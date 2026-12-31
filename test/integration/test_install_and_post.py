@@ -1,11 +1,15 @@
 """
-Run the WordPress install wizard, log in, create a post, and verify it
-appears on the public homepage. Idempotent — skips install if the site is
-already configured.
+Check that the stack installed WordPress itself (the public installer is not
+offered), log in with the generated admin credentials, create a post, and
+verify it appears on the public homepage.
+
+The admin password is the "password" key of the stack's WordPress secret
+(<stack>/wordpress/secret). Pass it in WP_ADMIN_PASS without printing it,
+e.g. with a tool that injects secrets into the environment.
 
 Usage:
     BASE_URL=https://wordpress-dylan.dev.patterns.ordinaryexperts.com \
-        python3 test_install_and_post.py
+    WP_ADMIN_PASS=... python3 test_install_and_post.py
 """
 
 import os
@@ -17,52 +21,26 @@ from playwright.sync_api import sync_playwright
 
 BASE_URL = os.environ.get("BASE_URL", "").rstrip("/")
 ADMIN_USER = os.environ.get("WP_ADMIN_USER", "admin")
-ADMIN_PASS = os.environ.get("WP_ADMIN_PASS", "OEPatterns!Test123")
-ADMIN_EMAIL = os.environ.get("WP_ADMIN_EMAIL", "admin@example.com")
-SITE_TITLE = "OE WordPress Smoke Test"
+ADMIN_PASS = os.environ.get("WP_ADMIN_PASS", "")
 POST_TITLE = f"Smoke test post {int(time.time())}"
 POST_BODY = "This is a smoke test post created by the integration runner."
 
 if not BASE_URL:
     sys.exit("BASE_URL environment variable required")
+if not ADMIN_PASS:
+    sys.exit("WP_ADMIN_PASS environment variable required (the stack's WordPress secret password)")
 
 
-def is_installed() -> bool:
-    """Return True if WordPress is already installed (no install wizard)."""
-    r = requests.get(f"{BASE_URL}/wp-login.php", timeout=15, allow_redirects=False)
-    if r.status_code == 200 and "loginform" in r.text:
-        return True
-    if r.status_code in (301, 302):
-        loc = r.headers.get("Location", "")
-        if "install.php" in loc:
-            return False
+def check_installer_not_offered() -> None:
+    """The instance installs WordPress at first boot: the installer must only
+    say it's already installed, and / must not redirect to it."""
+    r = requests.get(f"{BASE_URL}/wp-admin/install.php", timeout=15, allow_redirects=False)
+    if r.status_code == 200 and "weblog_title" in r.text:
+        raise RuntimeError("/wp-admin/install.php offers the install form")
     r = requests.get(f"{BASE_URL}/", timeout=15, allow_redirects=True)
-    return "install.php" not in r.url
-
-
-def run_install(page) -> None:
-    print(f"[install] visiting {BASE_URL}")
-    page.goto(BASE_URL, wait_until="domcontentloaded", timeout=30000)
-    if "install.php" not in page.url:
-        page.goto(f"{BASE_URL}/wp-admin/install.php", wait_until="domcontentloaded", timeout=30000)
-    if "language" in page.content():
-        print("[install] language step")
-        page.locator("select#language").select_option("")
-        page.get_by_role("button", name="Continue").click()
-        page.wait_for_load_state("domcontentloaded")
-    print("[install] details step")
-    page.locator("#weblog_title").fill(SITE_TITLE)
-    page.locator("#user_login").fill(ADMIN_USER)
-    page.locator("#pass1").fill(ADMIN_PASS)
-    page.locator("#admin_email").fill(ADMIN_EMAIL)
-    if page.locator("input[name='pw_weak']").count() > 0:
-        page.locator("input[name='pw_weak']").check()
-    page.get_by_role("button", name="Install WordPress").click()
-    page.wait_for_load_state("domcontentloaded", timeout=60000)
-    page_text = page.content()
-    if "Success" not in page_text and "Log In" not in page_text:
-        raise RuntimeError(f"Install did not appear to succeed. Page title: {page.title()}")
-    print("[install] success")
+    if "install.php" in r.url:
+        raise RuntimeError(f"/ redirects to the installer ({r.url})")
+    print("[install] installer not offered: WordPress was installed by the stack")
 
 
 def login(page) -> None:
@@ -146,16 +124,13 @@ def verify_public(page) -> None:
 
 def _run() -> None:
     """Drive the full flow against BASE_URL. Raises on any failure."""
-    if is_installed():
-        print(f"[install] already installed at {BASE_URL} — skipping wizard")
+    check_installer_not_offered()
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         ctx = browser.new_context(viewport={"width": 1280, "height": 900})
         ctx.set_default_timeout(30000)
         page = ctx.new_page()
         try:
-            if not is_installed():
-                run_install(page)
             login(page)
             create_post(page)
             verify_public(page)

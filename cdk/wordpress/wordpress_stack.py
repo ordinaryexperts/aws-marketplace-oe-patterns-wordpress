@@ -35,7 +35,7 @@ else:
 
 # Updated each release in Phase 3 (dev AMI) and Phase 6 prereqs (prod AMI).
 AMI_ID = "ami-06af41e788a2fde32"  # ordinary-experts-patterns-wordpress-3.2.2-first-boot-install-20261231-0207 (dev AMI)
-NEXT_RELEASE_PREFIX = "v322"
+NEXT_RELEASE_PREFIX = "v330"
 
 class WordPressStack(Stack):
 

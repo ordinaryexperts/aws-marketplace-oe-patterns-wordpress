@@ -17,6 +17,20 @@ For this pattern to work, you must first:
 
 After that you can just launch the CloudFormation stack and fill out the required parameters.
 
+## First Login
+
+The stack installs WordPress for you, so the WordPress install wizard is never shown and nobody else can claim a new site before you log in.
+
+1. Open the `DnsSiteUrlOutput` link from the stack outputs and add `/wp-admin` (for example `https://www.example.com/wp-admin`).
+1. Log in with the username and password stored in the stack's WordPress secret in AWS Secrets Manager: the `username` (`admin`) and `password` keys of the secret named `<stack name>/wordpress/secret`, or of the secret you passed in the `WordPressArn` parameter. In the Secrets Manager console, open the secret and choose "Retrieve secret value".
+1. Change these right away:
+   * Users > Profile: your email address and, if you like, a new password. The admin email starts as `admin@<DnsRoute53HostedZoneName>`.
+   * Settings > General: the Site Title (starts as "WordPress") and the Administration Email Address (also `admin@<DnsRoute53HostedZoneName>`).
+
+Changing the password in WordPress does not update the secret, and the stack never resets it: replacing instances, updating the stack or changing `AsgReprovisionString` leaves an installed site, its users and passwords as they are. The secret only holds the password the site was installed with.
+
+If you created the secret yourself and passed it as `WordPressArn` without a `password` key, the instance generates one, installs WordPress with it and stores it in the secret.
+
 ## Technical Details
 
 * Debian 13 (trixie)

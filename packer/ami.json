@@ -34,6 +34,11 @@
   ],
   "provisioners": [
     {
+      "type": "file",
+      "source": "./packer/install-wordpress.py",
+      "destination": "/tmp/install-wordpress.py"
+    },
+    {
       "type": "shell",
       "execute_command": "{{.Vars}} sudo -S -E bash '{{.Path}}'",
       "script": "./packer/debian_13_appinstall.sh"

@@ -41,8 +41,10 @@ test-unit: build
 	docker compose run -w /code/cdk --rm devenv python3 -m pytest -v tests/unit
 
 # Run the playwright smoke test against the deployed dev stack.
-# Override BASE_URL=... to test a different stack.
+# Override BASE_URL=... to test a different stack. Export WP_ADMIN_PASS (the
+# "password" key of the stack's WordPress secret) without printing it.
 test-integration: build
 	docker compose run -w /code/test/integration --rm \
 		-e BASE_URL=https://wordpress-${USER}.dev.patterns.ordinaryexperts.com \
+		-e WP_ADMIN_PASS \
 		devenv pytest test_install_and_post.py -v -s

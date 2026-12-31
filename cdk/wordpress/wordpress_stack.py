@@ -297,7 +297,7 @@ class WordPressStack(Stack):
             self,
             "FirstUseInstructions",
             description="Instructions for getting started",
-            value="Click on the DnsSiteUrlOutput link and follow the instructions for installing the WordPress site."
+            value="WordPress is installed for you. Log in at the DnsSiteUrlOutput link + /wp-admin with the username and password in the WordPress secret in Secrets Manager (WordPressArn parameter, or <stack name>/wordpress/secret), then set your own email address under Users > Profile and Settings > General."
         )
 
         CfnOutput(

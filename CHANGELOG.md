@@ -1,3 +1,15 @@
+# Unreleased
+
+* **Security:** a new stack no longer serves the public WordPress installer (`/wp-admin/install.php`). Before, whoever opened the site first could create the administrator account and take over the site; the admin password the stack generated was never used. The instance now installs WordPress at first boot, before Apache starts, with WP-CLI (`wp core install`):
+  * Administrator: the `username` (`admin`) and `password` keys of the stack's WordPress secret (`<stack name>/wordpress/secret`, or the `WordPressArn` secret). Log in at `/wp-admin` with them; see "First Login" in the README.
+  * Site URL `https://<DnsHostname>`, site title "WordPress", admin email `admin@<DnsRoute53HostedZoneName>` (the stack has no email parameter). Change the title and email in Settings > General and Users > Profile. No install email is sent.
+  * The install script is baked into the AMI (`/root/install-wordpress.py`). It passes the password to WP-CLI on stdin and never logs it.
+  * It does nothing on a site that is already installed: replacing instances, updating the stack or bumping `AsgReprovisionString` never reinstalls WordPress or changes a password. Instances that start together take a lock on EFS, so only one installs.
+  * If WordPress can't be installed (for example the database isn't reachable within 5 minutes), Apache isn't started and the instance signals failure, instead of serving the installer.
+* `check-secrets.py` no longer removes the generated `username`/`password` from the WordPress secret. Stacks created before this release had them removed; their sites are already installed, so nothing changes for them. If such a stack's WordPress was never installed, the update installs it with a newly generated password, which it stores in the secret.
+* The `FirstUseInstructions` output now explains how to log in instead of pointing to the install wizard.
+* Rebuilt AMI with the install script. WP-CLI's download now fails the AMI build on an HTTP error instead of installing an error page as `wp`.
+
 # 3.2.2
 
 * The ALB health check now uses `/elb-check` instead of `/`. On a new stack, `/` answers 302 (to the WordPress installer) until the installer is run, so the target was reported unhealthy (`Target.ResponseCodeMismatch`). `/elb-check` is a small PHP script in the AMI, outside the WordPress docroot (`/var/www/elb-check`), that doesn't load WordPress. It answers 200 when Apache runs PHP, the WordPress files on EFS are readable and the database answers a query, and 503 (or 403 if PHP isn't loaded) otherwise. Its response is only `ok` or `unavailable`. The Host header doesn't matter and no login is needed. The ASG still uses EC2 health checks, so a database outage marks targets unhealthy but doesn't replace instances.

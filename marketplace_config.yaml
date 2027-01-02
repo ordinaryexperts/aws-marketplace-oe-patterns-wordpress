@@ -31,9 +31,12 @@ username: "admin"
 recommended_instance_type: "m5.large"
 
 usage_instructions: >-
-  Run the stack, providing valid parameters. When the stack creation completes,
-  go to the outputs of the stack and open the URL in your browser to run the
-  WordPress install wizard. Database credentials are pre-configured. To access
+  Run the stack, providing valid parameters. WordPress is installed when the
+  stack is created; there is no public install wizard. When stack creation
+  completes, open the site URL from the stack outputs and log in at /wp-admin
+  as the administrator, using the username and password keys of the stack's
+  Secrets Manager secret (<stack name>/wordpress/secret, or the secret you
+  passed as WordPressArn). Database credentials are pre-configured. To access
   the application servers, find the EC2 instance in the AWS console and Connect
   using the Session Manager option. For more detailed instructions, see the
   GitHub project.

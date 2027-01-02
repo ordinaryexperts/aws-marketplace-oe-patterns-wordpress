@@ -1,3 +1,7 @@
+# Unreleased
+
+* The Marketplace usage instructions no longer tell you to run the WordPress install wizard, which 3.3.0 removed. They now say to log in at `/wp-admin` with the username and password from the stack's WordPress secret.
+
 # 3.3.0
 
 * **Security:** a new stack no longer serves the public WordPress installer (`/wp-admin/install.php`). Before, whoever opened the site first could create the administrator account and take over the site; the admin password the stack generated was never used. The instance now installs WordPress at first boot, before Apache starts, with WP-CLI (`wp core install`):
